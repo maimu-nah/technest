@@ -1,6 +1,6 @@
 'use client';
 import { motion } from 'framer-motion';
-import { ShoppingBag, Heart, Settings, LogOut, Shield, ChevronRight, User } from 'lucide-react';
+import { ShoppingBag, Heart, LogOut, Shield, ChevronRight, User } from 'lucide-react';
 import PageTransition from '@/components/layout/PageTransition';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
@@ -29,7 +29,6 @@ export default function AccountPage() {
   const menuItems = [
     { icon: ShoppingBag, label: 'My Orders', desc: 'Track and manage your orders', href: '/account/orders' },
     { icon: Heart, label: 'Wishlist', desc: 'Your saved products', href: '/account/wishlist' },
-    { icon: Settings, label: 'Settings', desc: 'Manage your account', href: '/account/settings' },
   ];
 
   return (
