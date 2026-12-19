@@ -24,20 +24,7 @@ describe('POST /api/v1/auth/register', () => {
     expect(res.body.success).toBe(true);
   });
 
-  it('should resend verification for an unverified duplicate email', async () => {
-    const res = await request(app)
-      .post('/api/v1/auth/register')
-      .send({ name: 'Test', email: 'test@test.com', password: 'password123' });
-
-    expect(res.status).toBe(200);
-  });
-
-  it('should return 400 for a duplicate email once verified', async () => {
-    await prisma.user.update({
-      where: { email: 'test@test.com' },
-      data: { isVerified: true },
-    });
-
+  it('should return 400 for a duplicate email', async () => {
     const res = await request(app)
       .post('/api/v1/auth/register')
       .send({ name: 'Test', email: 'test@test.com', password: 'password123' });
@@ -51,12 +38,6 @@ describe('POST /api/v1/auth/login', () => {
     await request(app)
       .post('/api/v1/auth/register')
       .send({ name: 'Login Test', email: 'login@test.com', password: 'password123' });
-
-    // Registration requires email verification; simulate the verified state.
-    await prisma.user.update({
-      where: { email: 'login@test.com' },
-      data: { isVerified: true },
-    });
 
     const res = await request(app)
       .post('/api/v1/auth/login')

@@ -101,12 +101,6 @@ export default function LoginPage() {
             <label htmlFor='password' className='block text-[13px] font-semibold text-neutral-800'>
               Password
             </label>
-            <Link
-              href='/auth/forgot-password'
-              className='text-xs font-semibold text-neutral-700 underline-offset-2 transition-colors hover:text-[#5c7a0a] hover:underline'
-            >
-              Forgot password?
-            </Link>
           </div>
           <div className='relative'>
             <Lock size={16} className='pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400' />

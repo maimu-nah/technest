@@ -1,6 +1,5 @@
 const stripe = require('../config/stripe');
 const { prisma } = require('../config/db');
-const { sendOrderConfirmationEmail } = require('../services/email.service');
 
 exports.handleStripeWebhook = async (req, res) => {
   const signature = req.headers['stripe-signature'];
@@ -95,18 +94,6 @@ exports.handleStripeWebhook = async (req, res) => {
       include: { user: true, items: true },
     });
   });
-
-  if (order) {
-    const recipient = order.user ?? (order.guestEmail
-      ? { email: order.guestEmail, name: 'Customer' }
-      : null);
-
-    if (recipient) {
-      sendOrderConfirmationEmail(recipient, order).catch((err) =>
-        console.error('[stripeWebhook] Confirmation email failed:', err.message)
-      );
-    }
-  }
 
   res.json({ received: true });
 };

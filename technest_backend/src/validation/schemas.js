@@ -4,7 +4,6 @@ const email = z.string().trim().toLowerCase().email().max(254);
 const password = z.string().min(8).max(72);
 const personName = z.string().trim().min(2).max(80);
 const id = z.string().trim().min(1);
-const token = z.string().trim().min(1).max(256);
 
 const page = z.coerce.number().int().min(1).default(1);
 const limit = z.coerce.number().int().min(1).max(100).default(20);
@@ -37,9 +36,6 @@ const SHIPPING_METHODS = ['standard', 'express', 'overnight'];
 // ---------- auth ----------
 const registerSchema = z.object({ name: personName, email, password });
 const loginSchema = z.object({ email, password: z.string().min(1).max(72) });
-const verifyEmailSchema = z.object({ token });
-const forgotPasswordSchema = z.object({ email });
-const resetPasswordSchema = z.object({ token, password });
 
 // ---------- products ----------
 const variantSchema = z.object({
@@ -237,14 +233,6 @@ const createIntentSchema = z.object({
   shippingAddress: shippingAddressSchema.optional(),
 });
 
-// ---------- newsletter ----------
-const subscribeSchema = z.object({
-  email,
-  name: z.string().trim().max(80).optional(),
-});
-
-const tokenQuerySchema = z.object({ token });
-
 // ---------- chat ----------
 const chatSchema = z.object({
   sessionId: z.string().trim().min(1).max(100),
@@ -285,9 +273,6 @@ const topProductsQuerySchema = z.object({
 module.exports = {
   registerSchema,
   loginSchema,
-  verifyEmailSchema,
-  forgotPasswordSchema,
-  resetPasswordSchema,
   productCreateSchema,
   productUpdateSchema,
   productQuerySchema,
@@ -306,8 +291,6 @@ module.exports = {
   validateCouponSchema,
   createReviewSchema,
   createIntentSchema,
-  subscribeSchema,
-  tokenQuerySchema,
   chatSchema,
   userQuerySchema,
   productIdParamSchema,

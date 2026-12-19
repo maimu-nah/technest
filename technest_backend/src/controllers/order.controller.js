@@ -2,11 +2,6 @@ const { prisma } = require('../config/db');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { success } = require('../utils/ApiResponse');
-const {
-  sendOrderShippedEmail,
-  sendOrderCancelledEmail,
-  sendOrderDeliveredEmail,
-} = require('../services/email.service');
 
 const orderInclude = {
   user: { select: { id: true, name: true, email: true } },
@@ -81,23 +76,6 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
     },
     include: orderInclude,
   });
-
-  if (order.user?.email) {
-    const emailMap = {
-      shipped: () => sendOrderShippedEmail(order.user, order),
-      cancelled: () => sendOrderCancelledEmail(order.user, order),
-      delivered: () => sendOrderDeliveredEmail(order.user, order),
-    };
-    const emailFn = emailMap[status];
-    if (emailFn) {
-      emailFn().catch((err) =>
-        console.error(
-          `[updateOrderStatus] Email failed for status "${status}":`,
-          err.message
-        )
-      );
-    }
-  }
 
   success(res, 200, { order }, 'Order status updated');
 });
