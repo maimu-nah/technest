@@ -233,13 +233,6 @@ const createIntentSchema = z.object({
   shippingAddress: shippingAddressSchema.optional(),
 });
 
-// ---------- chat ----------
-const chatSchema = z.object({
-  sessionId: z.string().trim().min(1).max(100),
-  message: z.string().trim().min(1).max(2000),
-  context: z.record(z.string(), z.any()).optional(),
-});
-
 // ---------- users ----------
 const userQuerySchema = z.object({
   page,
@@ -291,7 +284,6 @@ module.exports = {
   validateCouponSchema,
   createReviewSchema,
   createIntentSchema,
-  chatSchema,
   userQuerySchema,
   productIdParamSchema,
   addressSchema,

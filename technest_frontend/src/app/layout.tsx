@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Providers from './Providers';
 import { SiteNavbar, SiteFooter } from '@/components/layout/PageChrome';
 import CartDrawer from '@/components/layout/CartDrawer';
-import ChatWidget from '@/components/layout/ChatWidget';
 import localFont from 'next/font/local';
 import './globals.css';
 
@@ -70,7 +69,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SiteNavbar />
           <main>{children}</main>
           <CartDrawer />
-          <ChatWidget />
           <SiteFooter />
         </Providers>
       </body>
