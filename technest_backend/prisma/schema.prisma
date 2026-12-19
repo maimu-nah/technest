@@ -191,6 +191,7 @@ model Order {
   total                 Float?
   couponCode            String?
   stripePaymentIntentId String?         @unique
+  stockApplied          Boolean         @default(false)
   trackingNumber        String?
   carrier               String?
   createdAt             DateTime        @default(now())

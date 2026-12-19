@@ -1,6 +1,7 @@
 const { Prisma } = require('@prisma/client');
 const { prisma } = require('../config/db');
 const { createPaymentIntent } = require('../services/stripe.service');
+const { aggregateItems, assertStockAvailable } = require('../services/stock.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { success } = require('../utils/ApiResponse');
@@ -11,25 +12,25 @@ const FREE_SHIPPING_THRESHOLD = 50;
 const roundMoney = (value) => Math.round(value * 100) / 100;
 
 const resolveOrderItems = async (rawItems) => {
-  if (!rawItems?.length) return [];
+  const requested = aggregateItems(rawItems);
+  if (!requested.length) return [];
 
-  const productIds = [...new Set(rawItems.map((item) => item.productId))];
+  await assertStockAvailable(prisma, requested);
+
+  const productIds = [...new Set(requested.map((item) => item.productId))];
   const products = await prisma.product.findMany({
     where: { id: { in: productIds } },
     include: { variants: true },
   });
   const productMap = new Map(products.map((product) => [product.id, product]));
 
-  return rawItems.map((item) => {
+  return requested.map((item) => {
     const product = productMap.get(item.productId);
     if (!product) throw new ApiError(400, 'One of the products no longer exists');
 
     const variant = product.variants.find((entry) => entry.sku === item.variantSku);
     if (!variant) {
       throw new ApiError(400, `Variant ${item.variantSku} is no longer available`);
-    }
-    if (variant.stock < item.quantity) {
-      throw new ApiError(400, `Not enough stock for ${product.name} (${variant.sku})`);
     }
 
     return {

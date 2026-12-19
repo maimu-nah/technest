@@ -23,6 +23,7 @@ const brandAccent = (brand: string) => {
 
 export default function ProductCard({ product }: { product: Product }) {
  const addItem = useCartStore(s => s.addItem);
+ const cartItems = useCartStore(s => s.items);
  const openCart = useUIStore(s => s.openCart);
  const { toggleWishlist, isInWishlist } = useWishlistStore();
  const { user } = useAuth();
@@ -32,13 +33,21 @@ export default function ProductCard({ product }: { product: Product }) {
  (best, v) => (v.price < best.price ? v : best),
  product.variants[0]
  );
+ const hasStock = (product.variants ?? []).some((v) => v.stock > 0);
+ const inStockVariant = (product.variants ?? [])
+ .filter((v) => v.stock > 0)
+ .filter((v) => (cartItems.find((i) => i.variantSku === v.sku)?.quantity ?? 0) < v.stock)
+ .sort((a, b) => a.price - b.price)[0];
 
  const handleAddToCart = (e?: React.MouseEvent) => {
  e?.preventDefault(); e?.stopPropagation();
- if (!cheapestVariant) return;
- addItem({ productId: product._id, variantSku: cheapestVariant.sku, name: product.name,
- image: cheapestVariant.images?.[0] ||'', price: cheapestVariant.price, quantity: 1,
- slug: product.slug });
+ if (!inStockVariant) {
+ toast.error(hasStock ? 'You already have the available stock in your cart' : 'This product is out of stock');
+ return;
+ }
+ addItem({ productId: product._id, variantSku: inStockVariant.sku, name: product.name,
+ image: inStockVariant.images?.[0] ||'', price: inStockVariant.price, quantity: 1,
+ slug: product.slug, stock: inStockVariant.stock });
  openCart();
  toast.success('Added to cart!');
  };
@@ -50,7 +59,7 @@ export default function ProductCard({ product }: { product: Product }) {
  toggleWishlist({ _id: product._id, name: product.name, brand: product.brand,
  slug: product.slug, basePrice: product.basePrice, price: v?.price ?? product.basePrice,
  comparePrice: product.comparePrice, variantSku: v?.sku ??'', image: v?.images[0] ??'',
- variantColor: v?.color, variantStorage: v?.storage });
+ variantColor: v?.color, variantStorage: v?.storage, stock: v?.stock });
  };
 
  const img = cheapestVariant?.images?.[0] ?? null;
@@ -106,10 +115,12 @@ export default function ProductCard({ product }: { product: Product }) {
  <div className='absolute top-3 right-3 z-10 flex gap-1.5'>
  {/* quick add */}
  <button onClick={handleAddToCart}
+ disabled={!inStockVariant}
  className='w-8 h-8 rounded-full flex items-center justify-center shadow-md transition-all duration-200
  bg-white/90 backdrop-blur-sm
- text-neutral-600 hover:text-[#6f9400] hover:scale-105 active:scale-90'
- aria-label='Quick add to cart'>
+ text-neutral-600 hover:text-[#6f9400] hover:scale-105 active:scale-90
+ disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100'
+ aria-label={inStockVariant ? 'Quick add to cart' : hasStock ? 'Stock limit reached' : 'Out of stock'}>
  <ShoppingCart size={13} strokeWidth={2} />
  </button>
  {/* wishlist */}
@@ -164,6 +175,11 @@ export default function ProductCard({ product }: { product: Product }) {
  <span className='text-[16px] font-bold text-white'>{fromLabel}{formatPrice(price)}</span>
  {comparePrice && (
  <span className='text-[10px] text-white/30 line-through'>{formatPrice(comparePrice)}</span>
+ )}
+ {!inStockVariant && (
+ <span className='ml-auto text-[10px] font-semibold text-white/50'>
+ {hasStock ? 'Max in cart' : 'Out of stock'}
+ </span>
  )}
  </div>
  </div>

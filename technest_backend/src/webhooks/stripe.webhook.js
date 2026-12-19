@@ -1,5 +1,6 @@
 const stripe = require('../config/stripe');
 const { prisma } = require('../config/db');
+const { applyStockForOrder } = require('../services/stock.service');
 
 exports.handleStripeWebhook = async (req, res) => {
   const signature = req.headers['stripe-signature'];
@@ -54,29 +55,7 @@ exports.handleStripeWebhook = async (req, res) => {
       },
     });
 
-    for (const item of current.items) {
-      if (!item.productId || !item.variantSku) continue;
-
-      const changed = await tx.productVariant.updateMany({
-        where: {
-          productId: item.productId,
-          sku: item.variantSku,
-          stock: { gte: item.quantity },
-        },
-        data: { stock: { decrement: item.quantity } },
-      });
-
-      if (changed.count === 0) {
-        throw new Error(
-          `Out of stock while confirming order ${current.id}: ${item.variantSku}`
-        );
-      }
-
-      await tx.product.update({
-        where: { id: item.productId },
-        data: { soldCount: { increment: item.quantity } },
-      });
-    }
+    await applyStockForOrder(tx, current, 'confirmed');
 
     if (current.userId) {
       await tx.cart.deleteMany({ where: { userId: current.userId } });

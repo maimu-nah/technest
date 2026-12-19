@@ -12,6 +12,7 @@ interface CartItem {
   slug?: string;
   variantColor?: string;
   variantStorage?: string;
+  stock?: number;
 }
 
 interface BackendCartItem {
@@ -21,11 +22,20 @@ interface BackendCartItem {
   image?: string | null;
   price: number;
   quantity: number;
+  stock?: number | null;
   product?: {
     slug?: string;
-    variants?: { sku: string; color?: string | null; storage?: string | null }[];
+    variants?: {
+      sku: string;
+      color?: string | null;
+      storage?: string | null;
+      stock?: number;
+    }[];
   };
 }
+
+const stockLimit = (item?: { stock?: number }) =>
+  typeof item?.stock === 'number' ? Math.max(0, item.stock) : Infinity;
 
 interface CartStore {
   items: CartItem[];
@@ -59,6 +69,7 @@ const fromBackendItem = (item: BackendCartItem): CartItem => {
     slug: item.product?.slug,
     variantColor: variant?.color ?? undefined,
     variantStorage: variant?.storage ?? undefined,
+    stock: item.stock ?? variant?.stock ?? undefined,
   };
 };
 
@@ -86,24 +97,32 @@ export const useCartStore = create<CartStore>()(
           }),
 
         addItem: (item) => {
+          const existing = get().items.find((i) => i.variantSku === item.variantSku);
+          const limit = existing ? stockLimit(existing) : stockLimit(item);
+          const added = Math.min(
+            item.quantity,
+            Math.max(0, limit - (existing?.quantity ?? 0))
+          );
+          if (added <= 0) return;
+
           set((s) => {
-            const existing = s.items.find((i) => i.variantSku === item.variantSku);
-            if (existing) {
+            const current = s.items.find((i) => i.variantSku === item.variantSku);
+            if (current) {
               return {
                 items: s.items.map((i) =>
                   i.variantSku === item.variantSku
-                    ? { ...i, quantity: i.quantity + item.quantity }
+                    ? { ...i, quantity: i.quantity + added }
                     : i
                 ),
               };
             }
-            return { items: [...s.items, item] };
+            return { items: [...s.items, { ...item, quantity: added }] };
           });
           push(
             api.post('/cart/add', {
               productId: item.productId,
               variantSku: item.variantSku,
-              quantity: item.quantity,
+              quantity: added,
             })
           );
         },
@@ -114,11 +133,21 @@ export const useCartStore = create<CartStore>()(
         },
 
         updateQty: (sku, qty) => {
+          const item = get().items.find((i) => i.variantSku === sku);
+          if (!item) return;
+
+          const next = Math.min(Math.max(qty, 1), stockLimit(item));
+          if (next <= 0) {
+            get().removeItem(sku);
+            return;
+          }
+          if (next === item.quantity) return;
+
           set((s) => ({
-            items: s.items.map((i) => (i.variantSku === sku ? { ...i, quantity: qty } : i)),
+            items: s.items.map((i) => (i.variantSku === sku ? { ...i, quantity: next } : i)),
           }));
           push(
-            api.put(`/cart/items/${encodeURIComponent(sku)}`, { quantity: qty })
+            api.put(`/cart/items/${encodeURIComponent(sku)}`, { quantity: next })
           );
         },
 

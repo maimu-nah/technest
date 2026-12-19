@@ -1,4 +1,10 @@
 const { prisma } = require('../config/db');
+const {
+  CONFIRMING_STATUSES,
+  RELEASING_STATUSES,
+  applyStockForOrder,
+  restoreStockForOrder,
+} = require('../services/stock.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { success } = require('../utils/ApiResponse');
@@ -60,21 +66,35 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   const { id } = req.validated.params;
   const { status } = req.validated.body;
 
-  const existing = await prisma.order.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  if (!existing) throw new ApiError(404, 'Order not found');
+  const order = await prisma.$transaction(async (tx) => {
+    const current = await tx.order.findUnique({
+      where: { id },
+      include: { items: true },
+    });
+    if (!current) throw new ApiError(404, 'Order not found');
 
-  const order = await prisma.order.update({
-    where: { id },
-    data: {
-      status,
-      statusHistory: {
-        create: { status, note: `Status updated to ${status}` },
+    const updated = await tx.order.update({
+      where: { id },
+      data: {
+        status,
+        statusHistory: {
+          create: { status, note: `Status updated to ${status}` },
+        },
       },
-    },
-    include: orderInclude,
+    });
+
+    const stockOrder = { ...updated, items: current.items };
+
+    if (CONFIRMING_STATUSES.has(status)) {
+      await applyStockForOrder(tx, stockOrder, status);
+    } else if (RELEASING_STATUSES.has(status)) {
+      await restoreStockForOrder(tx, stockOrder, status);
+    }
+
+    return tx.order.findUnique({
+      where: { id },
+      include: orderInclude,
+    });
   });
 
   success(res, 200, { order }, 'Order status updated');

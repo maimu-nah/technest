@@ -45,6 +45,7 @@ export interface CartItem {
   slug: string;
   variantColor?: string;
   variantStorage?: string;
+  stock?: number;
 }
 
 export interface Review {

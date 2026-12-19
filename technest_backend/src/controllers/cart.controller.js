@@ -1,7 +1,14 @@
 const { prisma } = require('../config/db');
+const { aggregateItems } = require('../services/stock.service');
 const asyncHandler = require('../utils/asyncHandler');
 const ApiError = require('../utils/ApiError');
 const { success } = require('../utils/ApiResponse');
+
+const stockError = (name, sku, available) =>
+  new ApiError(
+    409,
+    `Not enough stock for ${name} (${sku}). Only ${available} available.`
+  );
 
 const cartInclude = {
   items: {
@@ -89,7 +96,7 @@ exports.addItem = asyncHandler(async (req, res) => {
   });
   const requestedTotal = (existingItem?.quantity ?? 0) + quantity;
   if (variant.stock < requestedTotal) {
-    throw new ApiError(400, 'Insufficient stock');
+    throw stockError(product.name, variantSku, variant.stock);
   }
 
   await prisma.cartItem.upsert({
@@ -117,11 +124,13 @@ exports.addItem = asyncHandler(async (req, res) => {
 
 // Replace the backend cart with the items the customer already has locally.
 // Used once after login so coupon checks use the same subtotal the user sees.
+// Duplicate variant rows are merged and stale quantities are clamped to stock.
 exports.syncCart = asyncHandler(async (req, res) => {
   const { items, couponCode } = req.validated.body;
   const cart = await getOrCreateCart(req.user.id, req.headers['x-session-id']);
 
-  const productIds = [...new Set(items.map((item) => item.productId))];
+  const requested = aggregateItems(items);
+  const productIds = [...new Set(requested.map((item) => item.productId))];
   const products = productIds.length
     ? await prisma.product.findMany({
         where: { id: { in: productIds } },
@@ -130,23 +139,26 @@ exports.syncCart = asyncHandler(async (req, res) => {
     : [];
   const productMap = new Map(products.map((product) => [product.id, product]));
 
-  const cartItems = items.map((item) => {
+  const cartItems = [];
+  for (const item of requested) {
     const product = productMap.get(item.productId);
     const variant = product?.variants.find((entry) => entry.sku === item.variantSku);
     if (!product || !variant) {
       throw new ApiError(400, `Invalid cart item: ${item.variantSku}`);
     }
-    return {
+    if (variant.stock <= 0) continue;
+
+    cartItems.push({
       cartId: cart.id,
       productId: product.id,
       variantId: variant.id,
       variantSku: variant.sku,
       name: product.name,
       image: variant.images?.[0] ?? null,
-      quantity: item.quantity,
+      quantity: Math.min(item.quantity, variant.stock),
       price: variant.price,
-    };
-  });
+    });
+  }
 
   await prisma.$transaction([
     prisma.cartItem.deleteMany({ where: { cartId: cart.id } }),
@@ -174,6 +186,16 @@ exports.updateCartItem = asyncHandler(async (req, res) => {
     where: { cartId_variantSku: { cartId: cart.id, variantSku } },
   });
   if (!item) throw new ApiError(404, 'Cart item not found');
+
+  const product = await prisma.product.findUnique({
+    where: { id: item.productId },
+    include: { variants: true },
+  });
+  const variant = product?.variants.find((entry) => entry.sku === variantSku);
+  if (!variant) throw new ApiError(400, `Invalid cart item: ${variantSku}`);
+  if (quantity > variant.stock) {
+    throw stockError(item.name, variantSku, variant.stock);
+  }
 
   await prisma.cartItem.update({ where: { id: item.id }, data: { quantity } });
   const fullCart = await loadCart(cart.id);

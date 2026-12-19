@@ -171,6 +171,12 @@ export default function CartPage() {
                           </button>
                         </div>
                         <p className='text-xs mt-0.5 font-mono' style={{ color: 'var(--tx3)' }}>{item.variantSku}</p>
+                        {typeof item.stock === 'number' && (
+                          <p className='text-[11px] mt-0.5'
+                            style={{ color: item.stock <= 0 ? '#b42318' : 'var(--tx3)' }}>
+                            {item.stock <= 0 ? 'Out of stock' : `Max available: ${item.stock}`}
+                          </p>
+                        )}
                         <p className='text-sm font-semibold mt-1' style={{ color: 'var(--accent)' }}>
                           ${item.price.toFixed(2)}
                         </p>
@@ -193,7 +199,8 @@ export default function CartPage() {
                           </span>
                           <button
                             onClick={() => updateQty(item.variantSku, item.quantity + 1)}
-                            className='w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center transition-all duration-150'
+                            disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
+                            className='w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed'
                             style={{ color: 'var(--tx2)' }}
                             onMouseEnter={e => { e.currentTarget.style.background = 'var(--accent-dim)'; e.currentTarget.style.color = 'var(--accent)'; }}
                             onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--tx2)'; }}

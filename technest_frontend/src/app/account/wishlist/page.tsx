@@ -109,6 +109,7 @@ export default function WishlistPage() {
       slug: item.slug,
       variantColor: item.variantColor,
       variantStorage: item.variantStorage,
+      stock: item.stock,
     });
     openCart();
     toast.success(`${item.name} added to cart!`);
@@ -128,6 +129,7 @@ export default function WishlistPage() {
           slug: item.slug,
           variantColor: item.variantColor,
           variantStorage: item.variantStorage,
+          stock: item.stock,
         });
       });
       openCart();

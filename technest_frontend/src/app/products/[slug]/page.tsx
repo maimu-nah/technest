@@ -283,6 +283,7 @@ export default function ProductDetailPage() {
  const [activeTab, setActiveTab] = useState<'description' |'specs' |'reviews'>('description');
 
  const addItem = useCartStore(s => s.addItem);
+ const cartItems = useCartStore(s => s.items);
  const openCart = useUIStore(s => s.openCart);
  const addRecent = useRecentlyViewedStore(s => s.addItem);
  const wishlistItems = useWishlistStore(s => s.items);
@@ -397,6 +398,8 @@ export default function ProductDetailPage() {
  const variant = product.variants[selectedVariant];
  const images = variant.images.length> 0 ? variant.images : [null];
  const discount = product.comparePrice ? Math.round((1 - product.basePrice / product.comparePrice) * 100) : 0;
+ const cartQuantity = cartItems.find((item) => item.variantSku === variant.sku)?.quantity ?? 0;
+ const atStockLimit = variant.stock <= 0 || cartQuantity >= variant.stock;
 
  const handleVariantChange = (i: number) => {
  setSelectedVariant(i);
@@ -404,6 +407,10 @@ export default function ProductDetailPage() {
  };
 
  const handleAddToCart = () => {
+ if (atStockLimit) {
+ toast.error('No more stock available for this variant');
+ return;
+ }
  addItem({
  productId: product._id,
  variantSku: variant.sku,
@@ -411,6 +418,10 @@ export default function ProductDetailPage() {
  image: variant.images[0] ||'',
  price: variant.price,
  quantity: 1,
+ slug: product.slug,
+ variantColor: variant.color,
+ variantStorage: variant.storage,
+ stock: variant.stock,
  });
  openCart();
  toast.success('Added to cart!');
@@ -601,9 +612,11 @@ export default function ProductDetailPage() {
  boxShadow: selectedVariant === i
  ?'0 0 20px var(--accent-glow)'
  :'none',
+ opacity: v.stock <= 0 ? 0.55 : 1,
  }}
 >
  {v.color || v.storage}
+ {v.stock <= 0 && <span className='ml-1.5 text-[10px] font-normal'>(out of stock)</span>}
  </motion.button>
  );
  })}
@@ -644,7 +657,7 @@ export default function ProductDetailPage() {
  whileHover={{ scale: 1.02 }}
  whileTap={{ scale: 0.98 }}
  onClick={handleAddToCart}
- disabled={variant.stock === 0}
+ disabled={atStockLimit}
  className='flex-1 py-4 rounded-2xl text-white font-bold flex items-center justify-center gap-2 text-base transition-all'
  style={{
  background:'linear-gradient(135deg, #6f9400, #8fbe0a)',
@@ -876,7 +889,7 @@ export default function ProductDetailPage() {
  <motion.button
  whileTap={{ scale: 0.95 }}
  onClick={handleAddToCart}
- disabled={variant.stock === 0}
+ disabled={atStockLimit}
  className='shrink-0 px-5 py-3 rounded-xl text-white font-bold flex items-center gap-2 text-sm transition-all'
  style={{
  background:'linear-gradient(135deg, #6f9400, #8fbe0a)',

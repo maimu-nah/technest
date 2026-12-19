@@ -15,6 +15,7 @@ export interface WishlistItem {
   image: string;
   variantColor?: string;
   variantStorage?: string;
+  stock?: number;
 }
 
 interface WishlistStore {
@@ -58,6 +59,7 @@ const toWishlistItem = (
     image: variant?.images?.[0] ?? cached?.image ?? '',
     variantColor: variant?.color ?? cached?.variantColor,
     variantStorage: variant?.storage ?? cached?.variantStorage,
+    stock: variant?.stock ?? cached?.stock,
   };
 };
 
