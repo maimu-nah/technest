@@ -205,7 +205,7 @@ export default function CategoryGrid() {
                       alt={cat.name}
                       width={220}
                       height={180}
-                      className="relative z-10 object-contain transition-transform duration-500 group-hover:scale-105 drop-shadow-sm"
+                      className="relative z-10 h-auto w-auto max-h-full max-w-full object-contain transition-transform duration-500 group-hover:scale-105 drop-shadow-sm"
                       priority={i < 4}
                     />
                   </div>

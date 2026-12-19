@@ -3,6 +3,7 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Headset,
@@ -35,15 +36,23 @@ function Star({ size = 24, className = '' }: { size?: number; className?: string
 }
 
 export default function HeroBanner() {
-  // useReducedMotion() is null on the server and may resolve differently on the
-  // client (e.g. true when OS "Reduce motion" is enabled), which causes a
-  // hydration mismatch. Default to false so SSR and first client render match.
-  const reduce = useReducedMotion() ?? false;
+  const prefersReduced = useReducedMotion() ?? false;
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Keep SSR and the first client render identical (hidden pose) to avoid hydration mismatch.
+  // After mount, animate in normally; jump to final state when reduced motion is preferred.
+  const hidden = !mounted;
+  const skipAnimation = mounted && prefersReduced;
 
   const rise = (delay: number, distance = 18) => ({
-    initial: reduce ? false : { opacity: 0, y: distance },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
+    initial: { opacity: 0, y: distance },
+    animate: hidden ? { opacity: 0, y: distance } : { opacity: 1, y: 0 },
+    transition: skipAnimation
+      ? { duration: 0 }
+      : { duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] as const },
   });
 
   return (
@@ -168,9 +177,9 @@ export default function HeroBanner() {
 
         {/* product composition */}
         <motion.div
-          initial={reduce ? false : { opacity: 0, y: 28, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.85, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0, y: 28, scale: 0.985 }}
+          animate={hidden ? { opacity: 0, y: 28, scale: 0.985 } : { opacity: 1, y: 0, scale: 1 }}
+          transition={skipAnimation ? { duration: 0 } : { duration: 0.85, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
           className='relative z-10 mx-auto -mt-8 w-full max-w-[960px] sm:-mt-12 lg:-mt-20'
         >
           <Image
