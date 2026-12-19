@@ -101,13 +101,13 @@ function ProductsContent() {
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className='pt-10 pb-6'
         >
-          <div className='flex items-end justify-between gap-4 mb-6'>
-            <div>
+          <div className='flex flex-col items-start gap-4 mb-6 sm:flex-row sm:items-end sm:justify-between'>
+            <div className='min-w-0'>
               <p className='text-[11px] font-bold tracking-[0.2em] uppercase mb-2'
                 style={{ color: 'var(--accent)' }}>
                 TechNest Store
               </p>
-              <h1 className='text-[32px] sm:text-[40px] font-bold tracking-tight leading-none'
+              <h1 className='text-[32px] sm:text-[40px] font-bold tracking-tight leading-none break-words'
                 style={{ color: 'var(--tx)' }}>
                 {deals ? 'Deals' : category || (search ? `"${search}"` : 'All Products')}
               </h1>
@@ -119,7 +119,7 @@ function ProductsContent() {
               )}
             </div>
 
-            <div className='flex items-center gap-2 shrink-0'>
+            <div className='flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap sm:shrink-0'>
               {deals && (
                 <button
                   onClick={() => updateParam('deals', '')}

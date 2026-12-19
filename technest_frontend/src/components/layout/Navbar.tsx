@@ -231,7 +231,7 @@ export default function Navbar() {
     <header className='sticky top-0 z-50 w-full px-3 pt-3 sm:px-5'>
       <div
         ref={navRef}
-        className='mx-auto flex h-[68px] max-w-[1400px] items-center gap-4 rounded-full border border-white/60 bg-white/80 px-5 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md lg:px-8'
+        className='mx-auto flex h-[68px] w-full min-w-0 max-w-[1400px] items-center gap-2 rounded-full border border-white/60 bg-white/80 px-3 shadow-[0_4px_24px_rgba(0,0,0,0.06)] backdrop-blur-md sm:gap-4 sm:px-5 lg:px-8'
       >
         {/* Logo (file: public/TechNestLogo.png — change extension if yours is different) */}
         <Link href='/' className='flex shrink-0 items-center gap-2' aria-label='TechNest home'>
@@ -241,9 +241,9 @@ export default function Navbar() {
             width={180}
             height={48}
             priority
-            className='h-10 w-auto'
+            className='h-8 w-auto sm:h-10'
           />
-          <span className='text-[22px] font-extrabold tracking-tight text-neutral-900'>
+          <span className='hidden text-[22px] font-extrabold tracking-tight text-neutral-900 sm:inline'>
             Tech<span className='text-[#a3dc0b]'>Nest.</span>
           </span>
         </Link>
@@ -344,7 +344,7 @@ export default function Navbar() {
         <div className='hidden w-[300px] lg:block xl:w-[340px]'>{SearchBox}</div>
 
         {/* Icons */}
-        <div className='ml-auto flex items-center gap-1 lg:ml-0'>
+        <div className='ml-auto flex shrink-0 items-center gap-1 lg:ml-0'>
           <Link
             href={user ? '/account' : '/auth/login'}
             aria-label='Account'

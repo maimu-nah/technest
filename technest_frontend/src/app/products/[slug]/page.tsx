@@ -765,7 +765,7 @@ export default function ProductDetailPage() {
 
  <div className='grid lg:grid-cols-2 gap-8'>
  {/* Spec cards grid */}
- <div className='grid grid-cols-2 gap-3'>
+ <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
  {product.specs.slice(0, 6).map((spec, i) => {
  const icons = [Cpu, Battery, HardDrive, Eye, Gem, Zap];
  const IconComponent = icons[i % icons.length];
@@ -874,15 +874,15 @@ export default function ProductDetailPage() {
  boxShadow:'0 -8px 32px rgba(0,0,0,0.1)',
  }}
 >
- <div className='flex items-center justify-between gap-4 px-4 py-3'>
- <div className='min-w-0 flex items-center gap-3'>
+ <div className='flex items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-4'>
+ <div className='min-w-0 flex items-center gap-2 sm:gap-3'>
  {images[0] && (
  <div className='w-10 h-10 rounded-lg overflow-hidden shrink-0'>
  <Image src={images[0]} alt='' width={40} height={40} className='object-cover w-full h-full' />
  </div>
  )}
- <div>
- <p className='text-sm font-semibold truncate max-w-[160px]' style={{ color:'var(--tx)' }}>{product.name}</p>
+ <div className='min-w-0'>
+ <p className='text-sm font-semibold truncate max-w-[104px] sm:max-w-[160px]' style={{ color:'var(--tx)' }}>{product.name}</p>
  <p className='text-base font-bold' style={{ color:'var(--accent)' }}>{formatPrice(variant.price)}</p>
  </div>
  </div>
@@ -890,13 +890,13 @@ export default function ProductDetailPage() {
  whileTap={{ scale: 0.95 }}
  onClick={handleAddToCart}
  disabled={atStockLimit}
- className='shrink-0 px-5 py-3 rounded-xl text-white font-bold flex items-center gap-2 text-sm transition-all'
+ className='shrink-0 px-3 py-3 rounded-xl text-white font-bold flex items-center gap-1.5 text-sm transition-all sm:px-5 sm:gap-2'
  style={{
  background:'linear-gradient(135deg, #6f9400, #8fbe0a)',
  boxShadow:'0 4px 16px rgba(143,190,10,0.3)',
  }}
 >
- <ShoppingCart size={16} strokeWidth={2} />
+ <ShoppingCart size={16} strokeWidth={2} className='hidden sm:block' />
  Add to Cart
  </motion.button>
  </div>

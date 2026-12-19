@@ -170,7 +170,7 @@ export default function CartPage() {
                             <Trash2 size={14} strokeWidth={1.5} />
                           </button>
                         </div>
-                        <p className='text-xs mt-0.5 font-mono' style={{ color: 'var(--tx3)' }}>{item.variantSku}</p>
+                        <p className='text-xs mt-0.5 font-mono truncate' title={item.variantSku} style={{ color: 'var(--tx3)' }}>{item.variantSku}</p>
                         {typeof item.stock === 'number' && (
                           <p className='text-[11px] mt-0.5'
                             style={{ color: item.stock <= 0 ? '#b42318' : 'var(--tx3)' }}>
@@ -260,7 +260,7 @@ export default function CartPage() {
                         value={couponInput}
                         onChange={e => setCouponInput(e.target.value.toUpperCase())}
                         placeholder='Enter code'
-                        className='flex-1 rounded-xl px-4 py-2.5 text-sm outline-none transition-all'
+                        className='min-w-0 flex-1 rounded-xl px-4 py-2.5 text-sm outline-none transition-all'
                         style={{
                           background: 'var(--surface)',
                           border: '1px solid var(--card-bdr)',

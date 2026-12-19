@@ -402,7 +402,7 @@ export default function CheckoutPage() {
                         {shippingErrors.address && <p className={fieldErrorClass}>{shippingErrors.address.message}</p>}
                       </div>
 
-                      <div className='grid grid-cols-2 gap-4'>
+                      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                         <div>
                           <label className={labelClass}>City</label>
                           <input
@@ -423,7 +423,7 @@ export default function CheckoutPage() {
                         </div>
                       </div>
 
-                      <div className='grid grid-cols-2 gap-4'>
+                      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                         <div>
                           <label className={labelClass}>State</label>
                           <input
@@ -543,7 +543,7 @@ export default function CheckoutPage() {
                           <input placeholder='4242 4242 4242 4242'
                             className={`${inputClass} font-mono tracking-widest`} />
                         </div>
-                        <div className='grid grid-cols-2 gap-3'>
+                        <div className='grid grid-cols-1 gap-3 sm:grid-cols-2'>
                           <div>
                             <label className={labelClass}>Expiry Date</label>
                             <input placeholder='MM/YY' className={`${inputClass} font-mono`} />
