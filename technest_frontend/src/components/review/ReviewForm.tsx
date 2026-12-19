@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import { useSubmitReview } from '@/hooks/useReviews';
 import StarRating from './StarRating';
 import toast from 'react-hot-toast';
@@ -11,7 +11,7 @@ interface ReviewFormProps {
 }
 
 export default function ReviewForm({ slug }: ReviewFormProps) {
-  const user = useAuthStore(s => s.user);
+  const { user } = useAuth();
   const submit = useSubmitReview(slug);
   const [rating, setRating] = useState(0);
   const [title, setTitle] = useState('');

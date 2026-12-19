@@ -23,6 +23,8 @@ export function useSubmitReview(slug: string) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['reviews', slug] });
+      queryClient.invalidateQueries({ queryKey: ['product', slug] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
     },
   });
 }

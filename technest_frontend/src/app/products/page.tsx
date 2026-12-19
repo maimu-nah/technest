@@ -32,7 +32,7 @@ const CATS = [
   { label: 'Wearables',   value: 'Wearables',   icon: '⌚', c1: '#b07408', c2: '#e8a317' },
   { label: 'Gaming',      value: 'Gaming',      icon: '🎮', c1: '#b42318', c2: '#b42318' },
   { label: 'Accessories', value: 'Accessories', icon: '🖱️', c1: '#4d7330', c2: '#5f8c3a' },
-  { label: 'Smart Home',  value: 'Smart Home',  icon: '🏠', c1: '#5c7a0a', c2: '#5c7a0a' },
+  { label: 'TVs',         value: 'TVs',         icon: '📺', c1: '#5c7a0a', c2: '#6f9400' },
 ];
 
 function ProductsContent() {
@@ -45,9 +45,14 @@ function ProductsContent() {
   const category = searchParams.get('category') || '';
   const search   = searchParams.get('search')   || '';
   const sort     = searchParams.get('sort')     || '';
+  const deals    = searchParams.get('deals') === 'true';
+  const rating   = searchParams.get('rating') || '';
   const page     = Number(searchParams.get('page')) || 1;
 
-  const { data, isLoading, isError, refetch } = useProducts({ category, search, sort, page, limit: 12 });
+  const { data, isLoading, isError, refetch } = useProducts({
+    category, search, sort, deals, page, limit: 12,
+    rating: rating ? Number(rating) : undefined,
+  });
 
   useEffect(() => {
     const h = (e: MouseEvent) => {
@@ -70,6 +75,8 @@ function ProductsContent() {
     const params = new URLSearchParams(searchParams.toString());
     params.delete('category');
     params.delete('search');
+    params.delete('deals');
+    params.delete('rating');
     params.delete('page');
     router.push(`/products?${params.toString()}`);
   };
@@ -102,18 +109,42 @@ function ProductsContent() {
               </p>
               <h1 className='text-[32px] sm:text-[40px] font-bold tracking-tight leading-none'
                 style={{ color: 'var(--tx)' }}>
-                {category || (search ? `"${search}"` : 'All Products')}
+                {deals ? 'Deals' : category || (search ? `"${search}"` : 'All Products')}
               </h1>
               {data && (
                 <p className='text-[13px] mt-2' style={{ color: 'var(--tx2)' }}>
                   {data.total} product{data.total !== 1 ? 's' : ''}
-                  {category && ` in ${category}`}
+                  {deals ? ' on sale' : category ? ` in ${category}` : ''}
                 </p>
               )}
             </div>
 
+            <div className='flex items-center gap-2 shrink-0'>
+              {deals && (
+                <button
+                  onClick={() => updateParam('deals', '')}
+                  className='flex items-center gap-1.5 rounded-xl px-3 h-10 text-[13px] font-medium transition-all duration-200'
+                  style={{ color: 'var(--accent)', background: 'var(--accent-dim)', border: '1px solid var(--accent-dim)' }}
+                >
+                  Deals
+                  <X size={13} strokeWidth={2.5} />
+                </button>
+              )}
+            {/* rating filter */}
+            <select
+              aria-label='Minimum rating'
+              value={rating}
+              onChange={e => updateParam('rating', e.target.value)}
+              className='h-10 rounded-xl px-3 text-[13px] font-medium outline-none transition-all duration-200'
+              style={{ color: rating ? 'var(--accent)' : 'var(--tx2)', background: 'var(--surface)', border: '1px solid var(--border)' }}
+            >
+              <option value=''>Any rating</option>
+              <option value='4'>4★ & up</option>
+              <option value='4.5'>4.5★ & up</option>
+              <option value='4.8'>4.8★ & up</option>
+            </select>
             {/* sort */}
-            <div className='relative shrink-0' ref={sortRef}>
+            <div className='relative' ref={sortRef}>
               <button
                 onClick={() => setSortOpen(!sortOpen)}
                 className='flex items-center gap-2 rounded-xl px-4 h-10 text-[13px] font-medium transition-all duration-200'
@@ -155,6 +186,7 @@ function ProductsContent() {
                   </motion.div>
                 )}
               </AnimatePresence>
+            </div>
             </div>
           </div>
 

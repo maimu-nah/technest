@@ -49,6 +49,27 @@ exports.register = asyncHandler(async (req, res) => {
   } catch (err) {
     console.error('[register] Verification email failed:', err.message);
 
+    const emailNotConfigured =
+      err.message && err.message.includes('Email service is not configured');
+
+    // Dev-friendly fallback: when email isn't configured locally, auto-verify so
+    // signup still works. Production keeps strict email verification.
+    if (emailNotConfigured && process.env.NODE_ENV !== 'production') {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { isVerified: true, verifyToken: null },
+      });
+
+      return success(
+        res,
+        existing ? 200 : 201,
+        { emailVerificationSkipped: true },
+        existing
+          ? 'Account verified (email not configured in development). You can now log in.'
+          : 'Registered and verified (email not configured in development). You can now log in.'
+      );
+    }
+
     // Don't leave behind an account the user can never verify.
     if (!existing) {
       await prisma.user.delete({ where: { id: user.id } }).catch(() => {});

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import PageTransition from '@/components/layout/PageTransition';
 import api from '@/lib/axios';
 import { formatPrice } from '@/lib/utils';
@@ -27,7 +27,7 @@ function ProductThumb({ name }: { name: string }) {
 
 export default function AdminProductsPage() {
   const router = useRouter();
-  const user = useAuthStore(s => s.user);
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 

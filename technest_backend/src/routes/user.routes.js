@@ -6,9 +6,16 @@ const {
   userQuerySchema,
   productIdParamSchema,
   idParamSchema,
+  addressSchema,
 } = require('../validation/schemas');
 
 router.get('/profile', protect, c.getProfile);
+
+router.post('/addresses', protect, validate({ body: addressSchema }), c.saveAddress);
+
+router.get('/wishlist', protect, c.getWishlist);
+
+router.delete('/wishlist', protect, c.clearWishlist);
 
 router.get(
   '/',

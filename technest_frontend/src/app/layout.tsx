@@ -33,6 +33,7 @@ export const metadata: Metadata = {
   keywords: ['electronics', 'gadgets', 'smartphones', 'laptops', 'headphones', 'tablets', 'tech store'],
   authors: [{ name: 'TechNest' }],
   creator: 'TechNest',
+  metadataBase: new URL('https://technest-frontend.vercel.app'),
   openGraph: {
     type: 'website',
     locale: 'en_US',

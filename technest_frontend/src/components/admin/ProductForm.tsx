@@ -39,7 +39,7 @@ interface ProductFormProps {
   initial?: Partial<FormData>;
 }
 
-const CATEGORIES = ['Smartphones', 'Laptops', 'Tablets', 'Audio', 'Cameras', 'Accessories', 'Wearables', 'Gaming'];
+const CATEGORIES = ['Smartphones', 'Laptops', 'Headphones', 'Tablets', 'Wearables', 'Gaming', 'Accessories', 'TVs'];
 
 const emptyVariant = (): Variant => ({ sku: '', color: '', storage: '', price: '', stock: '', images: [] });
 

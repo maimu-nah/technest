@@ -1,29 +1,43 @@
 import axios from 'axios';
-import { useAuthStore } from '@/store/authStore';
+import { getSession, signOut } from 'next-auth/react';
 
 const api = axios.create({
   baseURL: '/api/v1',
   withCredentials: true,
 });
 
-api.interceptors.request.use(config => {
-  const token = useAuthStore.getState().accessToken;
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use(async (config) => {
+  if (typeof window !== 'undefined') {
+    const session = await getSession();
+    const token = (session as any)?.accessToken as string | undefined;
+    if (token) {
+      config.headers = config.headers ?? {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
   return config;
 });
 
-api.interceptors.response.use(res=>res, async err=>{
-  const orig = err.config;
-  if (err.response?.status===401 && !orig._retry) {
-    orig._retry = true;
-    try {
-      const {data} = await axios.post('/api/v1/auth/refresh-token',{},{withCredentials:true});
-      useAuthStore.getState().setAuth(data.data.user, data.data.accessToken);
-      orig.headers.Authorization = `Bearer ${data.data.accessToken}`;
-      return api(orig);
-    } catch { useAuthStore.getState().clearAuth(); }
+let signingOut = false;
+
+api.interceptors.response.use(
+  (res) => res,
+  async (err) => {
+    const status = err?.response?.status;
+    const url = String(err?.config?.url || '');
+    // Don't auto-signout for auth endpoints themselves.
+    const isAuthCall = url.includes('/auth/login') || url.includes('/auth/register');
+
+    if (typeof window !== 'undefined' && status === 401 && !isAuthCall && !signingOut) {
+      signingOut = true;
+      try {
+        await signOut({ redirect: false });
+      } finally {
+        signingOut = false;
+      }
+    }
+    return Promise.reject(err);
   }
-  return Promise.reject(err);
-});
+);
 
 export default api;

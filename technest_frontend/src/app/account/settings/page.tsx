@@ -5,8 +5,8 @@ import { User, Lock, Mail, Shield, ChevronRight, Save, CheckCircle2, Loader2, Ke
 import PageTransition from '@/components/layout/PageTransition';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { useAuthStore } from '@/store/authStore';
 import { useRequireAuth } from '@/hooks/useAuth';
+import { useSession } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { updateProfileSchema, changePasswordSchema, type UpdateProfileFormData, type ChangePasswordFormData } from '@/lib/validations/auth.schemas';
@@ -85,8 +85,7 @@ function RippleLayer({ ripples }: { ripples: { x: number; y: number; id: number 
 
 export default function SettingsPage() {
   const { user, isLoading } = useRequireAuth();
-  const accessToken = useAuthStore(s => s.accessToken);
-  const setAuth = useAuthStore(s => s.setAuth);
+  const { update: updateSession } = useSession();
 
   const [profileLoading, setProfileLoading] = useState(false);
   const [passwordLoading, setPasswordLoading] = useState(false);
@@ -125,7 +124,16 @@ export default function SettingsPage() {
     try {
       const res = await api.put('/auth/update-profile', { name: data.name });
       const updated = res.data.data?.user ?? res.data.user;
-      if (updated) setAuth(updated, accessToken ?? '');
+      if (updated) {
+        await updateSession({
+          user: {
+            id: updated.id ?? user?.id,
+            name: updated.name ?? user?.name,
+            email: updated.email ?? user?.email,
+            role: updated.role ?? user?.role,
+          },
+        } as any);
+      }
       toast.success('Profile updated');
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Failed to update profile');

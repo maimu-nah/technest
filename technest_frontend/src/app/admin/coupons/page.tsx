@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Plus, Edit, Trash2, Search, Tag } from 'lucide-react';
-import Link from 'next/link';
+import { Trash2, Search, Tag, Edit } from 'lucide-react';
 import PageTransition from '@/components/layout/PageTransition';
 import { useRequireAdmin } from '@/hooks/useAuth';
 import api from '@/lib/axios';
@@ -46,12 +46,6 @@ export default function AdminCouponsPage() {
             <h1 className='text-xl font-bold' style={{ color: 'var(--tx)' }}>Coupons</h1>
             <p className='text-sm mt-0.5' style={{ color: 'var(--tx3)' }}>{coupons.length} coupons</p>
           </div>
-          <Link href='/admin/coupons/new'
-            className='flex items-center gap-2 font-semibold px-4 py-2 rounded-xl text-white transition-all text-sm'
-            style={{ background: 'linear-gradient(135deg, #6f9400, #8fbe0a)' }}>
-            <Plus size={15} strokeWidth={1.5} />
-            Add Coupon
-          </Link>
         </div>
 
         {/* Search */}
@@ -91,9 +85,6 @@ export default function AdminCouponsPage() {
             <div className='p-12 text-center'>
               <Tag size={36} className='mx-auto mb-3' style={{ color: 'var(--tx3)' }} strokeWidth={1.5} />
               <p className='text-sm' style={{ color: 'var(--tx3)' }}>No coupons yet</p>
-              <Link href='/admin/coupons/new' className='text-xs mt-1 inline-block' style={{ color: '#6f9400' }}>
-                Create your first coupon
-              </Link>
             </div>
           ) : (
             <div className='divide-y' style={{ borderColor: 'var(--card-bdr)' }}>

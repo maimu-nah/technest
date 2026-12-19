@@ -9,7 +9,7 @@ const shopLinks = [
   { label: 'All products', href: '/products' },
   { label: 'New arrivals', href: '/products?sort=newest' },
   { label: 'Top rated', href: '/products?sort=rating' },
-  { label: 'Deals', href: '/products?sort=deals' },
+  { label: 'Deals', href: '/products?deals=true' },
 ];
 
 const categoryLinks = [
@@ -20,7 +20,7 @@ const categoryLinks = [
   { label: 'Wearables', href: '/products?category=Wearables' },
   { label: 'Gaming', href: '/products?category=Gaming' },
   { label: 'Accessories', href: '/products?category=Accessories' },
-  { label: 'Smart Home', href: '/products?category=Smart%20Home' },
+  { label: 'TVs', href: '/products?category=TVs' },
 ];
 
 const accountLinks = [

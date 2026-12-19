@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { ShoppingCart, Trash2, Plus, Minus, ShoppingBag, Tag, ArrowRight, Zap, ChevronRight } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
+import { useAuth } from '@/hooks/useAuth';
 import { formatPrice } from '@/lib/utils';
 import PageTransition from '@/components/layout/PageTransition';
 import api from '@/lib/axios';
@@ -34,6 +36,8 @@ function ItemThumb({ name, image }: { name: string; image?: string }) {
 
 export default function CartPage() {
   const { items, removeItem, updateQty, getTotal, applyCoupon, couponCode, discount, clearCart } = useCartStore();
+  const { user } = useAuth();
+  const router = useRouter();
   const [couponInput, setCouponInput] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
 
@@ -43,6 +47,11 @@ export default function CartPage() {
 
   const handleCoupon = async () => {
     if (!couponInput.trim()) return;
+    if (!user) {
+      toast.error('Log in to apply a coupon');
+      router.push('/auth/login?redirect=/cart');
+      return;
+    }
     setCouponLoading(true);
     try {
       const { data } = await api.post('/cart/coupon', { code: couponInput });

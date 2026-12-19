@@ -45,6 +45,72 @@ exports.getProfile = asyncHandler(async (req, res) => {
   );
 });
 
+exports.saveAddress = asyncHandler(async (req, res) => {
+  const { label, line1, city, state, zip, country, isDefault } = req.validated.body;
+
+  if (isDefault) {
+    await prisma.address.updateMany({
+      where: { userId: req.user.id, isDefault: true },
+      data: { isDefault: false },
+    });
+  }
+
+  const address = await prisma.address.create({
+    data: {
+      userId: req.user.id,
+      label: label ?? null,
+      line1: line1 ?? null,
+      city: city ?? null,
+      state: state ?? null,
+      zip: zip ?? null,
+      country: country ?? null,
+      isDefault,
+    },
+  });
+
+  const addresses = await prisma.address.findMany({
+    where: { userId: req.user.id },
+    orderBy: [{ isDefault: 'desc' }, { id: 'desc' }],
+  });
+
+  success(res, 201, { address, addresses }, 'Address saved');
+});
+
+exports.getWishlist = asyncHandler(async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.user.id },
+    select: {
+      wishlist: {
+        include: { variants: true, specs: true },
+      },
+    },
+  });
+
+  if (!user) throw new ApiError(404, 'User not found');
+
+  success(
+    res,
+    200,
+    { products: user.wishlist },
+    'Wishlist fetched successfully'
+  );
+});
+
+exports.clearWishlist = asyncHandler(async (req, res) => {
+  const user = await prisma.user.update({
+    where: { id: req.user.id },
+    data: { wishlist: { set: [] } },
+    select: { wishlist: { select: { id: true } } },
+  });
+
+  success(
+    res,
+    200,
+    { wishlist: user.wishlist.map((item) => item.id) },
+    'Wishlist cleared'
+  );
+});
+
 exports.getAllUsers = asyncHandler(async (req, res) => {
   const { page, limit, search } = req.validated.query;
 

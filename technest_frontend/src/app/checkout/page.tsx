@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useCartStore } from '@/store/cartStore';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import { formatPrice } from '@/lib/utils';
 import PageTransition from '@/components/layout/PageTransition';
 import api from '@/lib/axios';
@@ -123,8 +123,7 @@ export default function CheckoutPage() {
   const shippingCost = deliveryMethods.find(m => m.id === shippingMethod)?.price ?? 5.99;
   const total = subtotal - discount + (subtotal > 50 ? 0 : shippingCost);
   const prevStep = () => { setDir(-1); setStep(s => Math.max(s - 1, 1)) };
-  const user = useAuthStore(s => s.user);
-  const isLoading = useAuthStore(s => s.isLoading);
+  const { user, isLoading } = useAuth();
 
    useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }) }, [step]);
 
@@ -154,12 +153,52 @@ export default function CheckoutPage() {
       },
     });
 
+  const addressPrefillDone = useRef(false);
+  useEffect(() => {
+    if (!user || addressPrefillDone.current) return;
+    addressPrefillDone.current = true;
+    let active = true;
+
+    api
+      .get('/users/profile')
+      .then(({ data }) => {
+        const addresses = data.data?.addresses ?? [];
+        const address = addresses.find((entry: any) => entry.isDefault) ?? addresses[0];
+        if (!active || !address) return;
+
+        const current = getShippingValues();
+        if (!current.address && address.line1) setShippingValue('address', address.line1);
+        if (!current.city && address.city) setShippingValue('city', address.city);
+        if (!current.state && address.state) setShippingValue('state', address.state);
+        if (!current.zip && address.zip) setShippingValue('zip', address.zip);
+        if (address.country) setShippingValue('country', address.country);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [user, getShippingValues, setShippingValue]);
+
   const onContactSubmit = () => {
     setDir(1);
     setStep(2);
   };
 
-  const onShippingSubmit = () => {
+  const onShippingSubmit = async (data: ShippingFormData) => {
+    if (user) {
+      try {
+        await api.post('/users/addresses', {
+          line1: data.address,
+          city: data.city,
+          state: data.state,
+          zip: data.zip,
+          country: data.country,
+        });
+      } catch {
+        toast.error('Address could not be saved, but you can continue');
+      }
+    }
     setDir(1);
     setStep(3);
   };

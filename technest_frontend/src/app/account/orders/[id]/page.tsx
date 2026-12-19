@@ -20,8 +20,10 @@ const statusColor = (status: string) => {
     confirmed: '#5c7a0a',
     processing: '#8fbe0a',
     shipped: '#d18c0a',
+    out_for_delivery: '#b07408',
     delivered: '#5f8c3a',
     cancelled: '#b42318',
+    refunded: '#b42318',
   };
   return map[status] || '#6f9400';
 };
@@ -29,7 +31,8 @@ const statusColor = (status: string) => {
 const statusIcon = (status: string) => {
   const map: Record<string, any> = {
     pending: Clock, confirmed: CheckCircle, processing: Package,
-    shipped: Truck, delivered: CheckCircle, cancelled: XCircle,
+    shipped: Truck, out_for_delivery: Truck, delivered: CheckCircle,
+    cancelled: XCircle, refunded: XCircle,
   };
   return map[status] || Package;
 };
@@ -289,13 +292,8 @@ export default function OrderDetailPage() {
               >
                 <h2 className='font-bold text-sm mb-5' style={{ color: 'var(--tx)' }}>Order Status</h2>
                 <OrderTimeline
-                  currentStatus={
-                    order.status === 'confirmed' ? 'Confirmed' :
-                    order.status === 'shipped' ? 'Shipped' :
-                    order.status === 'delivered' ? 'Delivered' :
-                    order.status === 'processing' ? 'Processing' :
-                    'Confirmed'
-                  }
+                  currentStatus={order.status}
+                  history={order.statusHistory}
                 />
               </motion.div>
             </div>
@@ -327,6 +325,15 @@ export default function OrderDetailPage() {
                       ),
                     },
                     { label: 'Shipping', value: order.shippingMethod || 'Standard', capitalize: true },
+                    ...(order.trackingNumber
+                      ? [{
+                          label: 'Tracking',
+                          value: order.carrier
+                            ? `${order.carrier}: ${order.trackingNumber}`
+                            : order.trackingNumber,
+                          mono: true,
+                        }]
+                      : []),
                   ].map(row => (
                     <div key={row.label} className='flex justify-between items-center'>
                       <span style={{ color: 'var(--tx3)' }}>{row.label}</span>

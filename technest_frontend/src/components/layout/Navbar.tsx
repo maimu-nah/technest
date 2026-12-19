@@ -4,12 +4,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import {
-  Search, ShoppingCart, User, Heart, X, ArrowRight, Menu, ChevronDown, House,
-  Smartphone, Laptop, Headphones, Tablet, Watch, Gamepad2, Mouse, Sparkles,
+  Search, ShoppingCart, User, Heart, X, ArrowRight, Menu, ChevronDown,
+  Smartphone, Laptop, Headphones, Tablet, Watch, Gamepad2, Mouse, Sparkles, Tv, House,
 } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useUIStore } from '@/store/uiStore';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
 import { useSearchProducts } from '@/hooks/useProducts';
 import type { Product } from '@/types';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -29,7 +29,7 @@ const CATEGORIES = [
   { label: 'Wearables', icon: Watch },
   { label: 'Gaming', icon: Gamepad2 },
   { label: 'Accessories', icon: Mouse },
-  { label: 'Smart Home', icon: House },
+  { label: 'TVs', icon: Tv },
 ];
 
 function getIcon(category: string) {
@@ -53,7 +53,7 @@ export default function Navbar() {
 
   const count = useCartStore(s => s.getCount());
   const openCart = useUIStore(s => s.openCart);
-  const user = useAuthStore(s => s.user);
+  const { user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const mounted = useSyncExternalStore(
@@ -120,7 +120,7 @@ export default function Navbar() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (results[cursor] && focused && cursor > 0) {
+    if (results[cursor] && focused) {
       router.push(`/products/${results[cursor].slug}`);
     } else if (query.trim()) {
       router.push(`/products?search=${encodeURIComponent(query.trim())}`);
@@ -193,7 +193,7 @@ export default function Navbar() {
               const img = r.variants?.[0]?.images?.[0];
               return (
                 <Link
-                  key={r._id}
+                  key={r._id || r.slug}
                   href={`/products/${r.slug}`}
                   onClick={clearSearch}
                   onMouseEnter={() => setCursor(i)}
@@ -333,7 +333,7 @@ export default function Navbar() {
             </AnimatePresence>
           </div>
 
-          <Link href='/products?sort=deals' className={linkBase}>Deals</Link>
+          <Link href='/products?deals=true' className={linkBase}>Deals</Link>
           
         </nav>
 
@@ -358,7 +358,7 @@ export default function Navbar() {
           </Link>
 
           <Link
-            href='/wishlist'
+            href='/account/wishlist'
             aria-label='Wishlist'
             className='hidden h-10 w-10 items-center justify-center rounded-full text-neutral-900 transition-colors hover:bg-lime-100 sm:flex'
           >
@@ -415,7 +415,7 @@ export default function Navbar() {
                   {l.label}
                 </Link>
               ))}
-              <Link href='/products?sort=deals' className='rounded-xl px-3 py-3 text-[15px] font-medium hover:bg-lime-50'>Deals</Link>
+              <Link href='/products?deals=true' className='rounded-xl px-3 py-3 text-[15px] font-medium hover:bg-lime-50'>Deals</Link>
               
 
               <div className='my-2 h-px bg-neutral-200' />
@@ -423,7 +423,7 @@ export default function Navbar() {
               <Link href={user ? '/account' : '/auth/login'} className='flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-medium hover:bg-lime-50'>
                 <User size={17} /> {user ? 'Account' : 'Sign in'}
               </Link>
-              <Link href='/wishlist' className='flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-medium hover:bg-lime-50'>
+              <Link href='/account/wishlist' className='flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-medium hover:bg-lime-50'>
                 <Heart size={17} /> Wishlist
               </Link>
             </div>

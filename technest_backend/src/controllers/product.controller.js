@@ -9,15 +9,18 @@ const makeSlug = (name) =>
   slugify(name, { lower: true, strict: true }) || `product-${Date.now()}`;
 
 const sortMap = {
-  price_asc: { basePrice: 'asc' },
-  price_desc: { basePrice: 'desc' },
   newest: { createdAt: 'desc' },
   rating: { avgRating: 'desc' },
   bestseller: { soldCount: 'desc' },
 };
 
+const minVariantPrice = (product) =>
+  product.variants?.length
+    ? Math.min(...product.variants.map((variant) => Number(variant.price)))
+    : Number(product.basePrice);
+
 exports.getProducts = asyncHandler(async (req, res) => {
-  const { search, category, brand, minPrice, maxPrice, rating, sort, page, limit } =
+  const { search, category, brand, minPrice, maxPrice, rating, deals, sort, page, limit } =
     req.validated.query;
   const isAdmin = req.user?.role === 'admin';
 
@@ -32,13 +35,29 @@ exports.getProducts = asyncHandler(async (req, res) => {
         .filter(Boolean),
     };
   }
+  // Price filters use the lowest variant price — the same effective price
+  // shown on product cards.
   if (minPrice !== undefined || maxPrice !== undefined) {
-    where.basePrice = {
-      ...(minPrice !== undefined && { gte: minPrice }),
-      ...(maxPrice !== undefined && { lte: maxPrice }),
-    };
+    const priceFilters = [];
+    if (minPrice !== undefined) {
+      priceFilters.push({ NOT: { variants: { some: { price: { lt: minPrice } } } } });
+    }
+    if (maxPrice !== undefined) {
+      priceFilters.push({ variants: { some: { price: { lte: maxPrice } } } });
+    }
+    where.AND = [...(where.AND ?? []), ...priceFilters];
   }
   if (rating !== undefined) where.avgRating = { gte: rating };
+  if (deals) {
+    const candidates = await prisma.product.findMany({
+      where: { ...where, comparePrice: { not: null } },
+      select: { id: true, comparePrice: true, variants: { select: { price: true } } },
+    });
+    const dealIds = candidates
+      .filter((product) => product.comparePrice > minVariantPrice(product))
+      .map((product) => product.id);
+    where.id = { in: dealIds };
+  }
   if (search) {
     where.OR = [
       { name: { contains: search, mode: 'insensitive' } },
@@ -47,19 +66,43 @@ exports.getProducts = asyncHandler(async (req, res) => {
     ];
   }
 
-  const orderBy = sortMap[sort] || [{ isFeatured: 'desc' }, { createdAt: 'desc' }];
   const skip = (page - 1) * limit;
+  let total;
+  let products;
 
-  const [total, products] = await prisma.$transaction([
-    prisma.product.count({ where }),
-    prisma.product.findMany({
+  if (sort === 'price_asc' || sort === 'price_desc') {
+    const candidates = await prisma.product.findMany({
       where,
-      include: { variants: true, specs: true },
-      orderBy,
-      skip,
-      take: limit,
-    }),
-  ]);
+      select: { id: true, variants: { select: { price: true } }, basePrice: true },
+    });
+    const ranked = candidates
+      .map((product) => ({ id: product.id, price: minVariantPrice(product) }))
+      .sort((a, b) =>
+        sort === 'price_asc' ? a.price - b.price : b.price - a.price
+      );
+    total = ranked.length;
+    const ids = ranked.slice(skip, skip + limit).map((entry) => entry.id);
+    const found = ids.length
+      ? await prisma.product.findMany({
+          where: { id: { in: ids } },
+          include: { variants: true, specs: true },
+        })
+      : [];
+    const byId = new Map(found.map((product) => [product.id, product]));
+    products = ids.map((id) => byId.get(id)).filter(Boolean);
+  } else {
+    const orderBy = sortMap[sort] || [{ isFeatured: 'desc' }, { createdAt: 'desc' }];
+    [total, products] = await prisma.$transaction([
+      prisma.product.count({ where }),
+      prisma.product.findMany({
+        where,
+        include: { variants: true, specs: true },
+        orderBy,
+        skip,
+        take: limit,
+      }),
+    ]);
+  }
 
   success(res, 200, {
     products,

@@ -18,6 +18,7 @@ import { useCartStore } from'@/store/cartStore';
 import { useUIStore } from'@/store/uiStore';
 import { useRecentlyViewedStore } from'@/store/recentlyViewedStore';
 import { useWishlistStore, type WishlistItem } from'@/store/wishlistStore';
+import { useAuth } from'@/hooks/useAuth';
 import { ProductCardSkeleton } from'@/components/ui/Skeleton';
 import toast from'react-hot-toast';
 import { formatPrice } from'@/lib/utils';
@@ -47,15 +48,15 @@ function StarRating({ rating, size = 16 }: { rating: number; size?: number }) {
  );
 }
 
-function SpecBar({ label, value, max = 100 }: { label: string; value: number; max?: number }) {
+function SpecBar({ label, value, max = 100, display }: { label: string; value: number; max?: number; display?: string }) {
  const ref = useRef<HTMLDivElement>(null);
  const inView = useInView(ref, { once: true });
- const pct = Math.min((value / max) * 100, 100);
+ const pct = Math.min((value / Math.max(max, 1)) * 100, 100);
  return (
  <div ref={ref} className='space-y-1.5'>
  <div className='flex justify-between text-sm'>
  <span className='text-neutral-400 font-medium'>{label}</span>
- <span className='text-white font-semibold'>{value}/{max}</span>
+ <span className='text-white font-semibold'>{display ?? `${value}/${max}`}</span>
  </div>
  <div className='h-1.5 rounded-full bg-white/5 overflow-hidden'>
  <motion.div
@@ -91,7 +92,7 @@ function SpecCard({ icon: Icon, label, value }: { icon: any; label: string; valu
  );
 }
 
-function ImageZoom({ src, alt, discount }: { src: string; alt: string; discount?: number }) {
+function ImageZoom({ src, alt, discount, specs = [] }: { src: string; alt: string; discount?: number; specs?: Product['specs'] }) {
  const [zoom, setZoom] = useState(false);
  const [pos, setPos] = useState({ x: 50, y: 50 });
  const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -166,35 +167,23 @@ function ImageZoom({ src, alt, discount }: { src: string; alt: string; discount?
  )}
 
  {/* Floating spec badges */}
- <motion.div
- initial={{ opacity: 0, x: -12 }}
- animate={{ opacity: 1, x: 0 }}
- transition={{ delay: 0.5, duration: 0.4 }}
- className='absolute bottom-4 left-4 z-10 rounded-xl px-3 py-2 backdrop-blur-xl'
- style={{
- background:'var(--card)',
- border:'1px solid var(--card-bdr)',
- boxShadow:'0 8px 32px rgba(0,0,0,0.2)',
- }}
->
- <p className='text-[10px] font-medium' style={{ color:'var(--tx2)' }}>Chip</p>
- <p className='text-sm font-bold' style={{ color:'var(--tx)' }}>M3 Pro</p>
- </motion.div>
-
- <motion.div
- initial={{ opacity: 0, x: 12 }}
- animate={{ opacity: 1, x: 0 }}
- transition={{ delay: 0.7, duration: 0.4 }}
- className='absolute bottom-4 right-4 z-10 rounded-xl px-3 py-2 backdrop-blur-xl'
- style={{
- background:'var(--card)',
- border:'1px solid var(--card-bdr)',
- boxShadow:'0 8px 32px rgba(0,0,0,0.2)',
- }}
->
- <p className='text-[10px] font-medium' style={{ color:'var(--tx2)' }}>Display</p>
- <p className='text-sm font-bold' style={{ color:'var(--tx)' }}>14&quot;</p>
- </motion.div>
+ {specs.slice(0, 2).map((spec, i) => (
+  <motion.div
+   key={spec.key}
+   initial={{ opacity: 0, x: i === 0 ? -12 : 12 }}
+   animate={{ opacity: 1, x: 0 }}
+   transition={{ delay: 0.5 + i * 0.2, duration: 0.4 }}
+   className={`absolute bottom-4 z-10 max-w-[45%] rounded-xl px-3 py-2 backdrop-blur-xl ${i === 0 ? 'left-4' : 'right-4'}`}
+   style={{
+    background:'var(--card)',
+    border:'1px solid var(--card-bdr)',
+    boxShadow:'0 8px 32px rgba(0,0,0,0.2)',
+   }}
+  >
+   <p className='text-[10px] font-medium truncate' style={{ color:'var(--tx2)' }}>{spec.key}</p>
+   <p className='text-sm font-bold truncate' style={{ color:'var(--tx)' }}>{spec.value}</p>
+  </motion.div>
+ ))}
  </div>
  );
 }
@@ -298,6 +287,7 @@ export default function ProductDetailPage() {
  const addRecent = useRecentlyViewedStore(s => s.addItem);
  const wishlistItems = useWishlistStore(s => s.items);
  const toggleWishlist = useWishlistStore(s => s.toggleWishlist);
+ const { user } = useAuth();
 
  const ctaRef = useRef<HTMLDivElement>(null);
  const ctaInView = useInView(ctaRef);
@@ -355,18 +345,27 @@ export default function ProductDetailPage() {
 
  const handleToggleWishlist = useCallback(() => {
  if (!product) return;
+ if (!user) {
+  toast.error('Please log in to save items');
+  return;
+ }
+ const selected = product.variants[selectedVariant];
+ if (!selected) return;
  const item: WishlistItem = {
  _id: product._id,
  name: product.name,
  brand: product.brand,
  slug: product.slug,
  basePrice: product.basePrice,
+ price: selected.price,
  comparePrice: product.comparePrice,
- variantSku: product.variants[selectedVariant].sku,
- image: product.variants[selectedVariant].images[selectedImage] || product.variants[selectedVariant].images[0],
+ variantSku: selected.sku,
+ image: selected.images[selectedImage] || selected.images[0] || '',
+ variantColor: selected.color,
+ variantStorage: selected.storage,
  };
  toggleWishlist(item);
- }, [product, selectedVariant, selectedImage, toggleWishlist]);
+ }, [product, selectedVariant, selectedImage, toggleWishlist, user]);
 
  if (isLoading) return (
  <div className='min-h-screen flex items-center justify-center' style={{ background:'var(--bg)' }}>
@@ -460,7 +459,7 @@ export default function ProductDetailPage() {
  <motion.div style={{ y: imgParallax }}>
  <div className='relative'>
  {images[selectedImage] ? (
- <ImageZoom src={images[selectedImage]!} alt={product.name} discount={discount} />
+ <ImageZoom src={images[selectedImage]!} alt={product.name} discount={discount} specs={product.specs} />
  ) : (
  <div className='relative aspect-square rounded-3xl flex items-center justify-center text-6xl'
  style={{ background:'var(--surface)', border:'1px solid var(--border)' }}>
@@ -747,7 +746,7 @@ export default function ProductDetailPage() {
  </div>
  <div>
  <h2 className='text-lg font-bold' style={{ color:'var(--tx)' }}>Technical Specifications</h2>
- <p className='text-xs' style={{ color:'var(--tx2)' }}>Performance metrics & key features</p>
+ <p className='text-xs' style={{ color:'var(--tx2)' }}>Live product data & key features</p>
  </div>
  </motion.div>
 
@@ -774,12 +773,12 @@ export default function ProductDetailPage() {
 >
  <h3 className='text-sm font-bold flex items-center gap-2' style={{ color:'var(--tx)' }}>
  <Gem size={15} strokeWidth={1.5} style={{ color:'var(--accent)' }} />
- Performance Score
+ Product Highlights
  </h3>
- <SpecBar label='Processing' value={92} />
- <SpecBar label='Graphics' value={88} />
- <SpecBar label='Memory Bandwidth' value={95} />
- <SpecBar label='Power Efficiency' value={90} />
+ <SpecBar label='Customer rating' value={product.avgRating} max={5} display={`${product.avgRating.toFixed(1)}/5`} />
+ <SpecBar label='Reviews' value={Math.min(product.reviewCount, 100)} max={100} display={`${product.reviewCount}`} />
+ <SpecBar label='Available stock' value={variant.stock} max={Math.max(...product.variants.map(v => v.stock), 1)} display={`${variant.stock} units`} />
+ <SpecBar label='Discount' value={discount} max={100} display={`${discount}%`} />
  </motion.div>
  </div>
  </div>

@@ -17,9 +17,11 @@ const statusConfig: Record<string, { icon: any; label: string; color: string }> 
   pending:    { icon: Clock,       label: 'Pending',    color: '#e8a317' },
   confirmed:  { icon: CheckCircle, label: 'Confirmed',  color: '#5c7a0a' },
   processing: { icon: Package,     label: 'Processing', color: '#8fbe0a' },
-  shipped:    { icon: Truck,       label: 'Shipped',    color: '#d18c0a' },
-  delivered:  { icon: CheckCircle, label: 'Delivered',  color: '#5f8c3a' },
-  cancelled:  { icon: XCircle,     label: 'Cancelled',  color: '#b42318' },
+  shipped:    { icon: Truck,       label: 'Shipped',        color: '#d18c0a' },
+  out_for_delivery: { icon: Truck, label: 'Out for Delivery', color: '#b07408' },
+  delivered:  { icon: CheckCircle, label: 'Delivered',     color: '#5f8c3a' },
+  cancelled:  { icon: XCircle,     label: 'Cancelled',     color: '#b42318' },
+  refunded:   { icon: XCircle,     label: 'Refunded',      color: '#b42318' },
 };
 
 function ProductThumb({ name, image }: { name?: string; image?: string }) {

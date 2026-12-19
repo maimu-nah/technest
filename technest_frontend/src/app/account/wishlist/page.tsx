@@ -1,6 +1,6 @@
 'use client';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, ShoppingCart, Trash2, ChevronRight, Sparkles } from 'lucide-react';
+import { Heart, ShoppingCart, Trash2, ChevronRight, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWishlistStore, type WishlistItem } from '@/store/wishlistStore';
@@ -57,14 +57,31 @@ function SkeletonGrid() {
 
 export default function WishlistPage() {
   const { user, isLoading: authLoading } = useRequireAuth();
-  const { items: wishlist, removeFromWishlist, clearWishlist } = useWishlistStore();
+  const {
+    items: wishlist,
+    isLoading,
+    error,
+    fetchWishlist,
+    removeFromWishlist,
+    clearWishlist,
+  } = useWishlistStore();
   const addItem = useCartStore(s => s.addItem);
   const openCart = useUIStore(s => s.openCart);
   const [addingAll, setAddingAll] = useState(false);
+  const [clearing, setClearing] = useState(false);
 
-  const total = useMemo(() => wishlist.reduce((s, i) => s + i.basePrice, 0), [wishlist]);
+  const userId = user?.id;
 
-  if (authLoading) return (
+  useEffect(() => {
+    if (userId) void fetchWishlist();
+  }, [userId, fetchWishlist]);
+
+  const total = useMemo(
+    () => wishlist.reduce((s, i) => s + (i.price ?? i.basePrice), 0),
+    [wishlist]
+  );
+
+  if (authLoading || (isLoading && wishlist.length === 0)) return (
     <PageTransition>
       <section className='min-h-screen' style={{ background: 'var(--bg)' }}>
         <div className='max-w-4xl mx-auto px-4 py-8 lg:py-12'>
@@ -87,8 +104,11 @@ export default function WishlistPage() {
       variantSku: item.variantSku,
       name: item.name,
       image: item.image,
-      price: item.basePrice,
+      price: item.price ?? item.basePrice,
       quantity: 1,
+      slug: item.slug,
+      variantColor: item.variantColor,
+      variantStorage: item.variantStorage,
     });
     openCart();
     toast.success(`${item.name} added to cart!`);
@@ -96,19 +116,34 @@ export default function WishlistPage() {
 
   const addAllToCart = async () => {
     setAddingAll(true);
-    wishlist.forEach(item => {
-      addItem({
-        productId: item._id,
-        variantSku: item.variantSku,
-        name: item.name,
-        image: item.image,
-        price: item.basePrice,
-        quantity: 1,
+    try {
+      wishlist.forEach(item => {
+        addItem({
+          productId: item._id,
+          variantSku: item.variantSku,
+          name: item.name,
+          image: item.image,
+          price: item.price ?? item.basePrice,
+          quantity: 1,
+          slug: item.slug,
+          variantColor: item.variantColor,
+          variantStorage: item.variantStorage,
+        });
       });
-    });
-    openCart();
-    toast.success(`Added all ${wishlist.length} items to cart!`);
-    setAddingAll(false);
+      openCart();
+      toast.success(`Added all ${wishlist.length} items to cart!`);
+    } finally {
+      setAddingAll(false);
+    }
+  };
+
+  const handleClearAll = async () => {
+    setClearing(true);
+    try {
+      if (await clearWishlist()) toast.success('Wishlist cleared');
+    } finally {
+      setClearing(false);
+    }
   };
 
   return (
@@ -149,17 +184,38 @@ export default function WishlistPage() {
                 </h1>
               </div>
               {wishlist.length > 0 && (
-                <button onClick={() => { clearWishlist(); toast.success('Wishlist cleared'); }}
-                  className='text-xs font-medium flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all'
+                <button onClick={handleClearAll} disabled={clearing}
+                  className='text-xs font-medium flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all disabled:opacity-50'
                   style={{ color: 'var(--tx3)', background: 'var(--surface)', border: '1px solid var(--border)' }}>
                   <Trash2 size={11} strokeWidth={1.5} />
-                  Clear All
+                  {clearing ? 'Clearing...' : 'Clear All'}
                 </button>
               )}
             </div>
           </motion.div>
 
-          {wishlist.length === 0 ? (
+          {error && wishlist.length === 0 ? (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className='text-center py-20'
+            >
+              <div className='w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-5'
+                style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                <AlertCircle size={32} style={{ color: 'var(--accent)' }} strokeWidth={1.5} />
+              </div>
+              <h2 className='text-lg font-bold mb-1' style={{ color: 'var(--tx)' }}>Couldn&apos;t load your wishlist</h2>
+              <p className='text-sm mb-6 max-w-sm mx-auto' style={{ color: 'var(--tx2)' }}>{error}</p>
+              <button
+                onClick={() => void fetchWishlist()}
+                className='inline-flex items-center gap-2 font-semibold px-5 py-2.5 rounded-xl text-white transition-all text-sm'
+                style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent2))' }}
+              >
+                <RefreshCw size={14} strokeWidth={1.8} />
+                Try Again
+              </button>
+            </motion.div>
+          ) : wishlist.length === 0 ? (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -184,12 +240,26 @@ export default function WishlistPage() {
             </motion.div>
           ) : (
             <>
+              {error && (
+                <div className='mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs'
+                  style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--tx2)' }}>
+                  <AlertCircle size={14} style={{ color: 'var(--accent)' }} strokeWidth={1.8} />
+                  <span className='flex-1'>{error}</span>
+                  <button onClick={() => void fetchWishlist()}
+                    className='font-semibold flex items-center gap-1 hover:opacity-70'
+                    style={{ color: 'var(--accent)' }}>
+                    <RefreshCw size={12} strokeWidth={1.8} />
+                    Retry
+                  </button>
+                </div>
+              )}
               <div className='grid grid-cols-2 sm:grid-cols-3 gap-3'>
                 <AnimatePresence mode='popLayout'>
                   {wishlist.map((item, i) => {
                     const accent = hashColor(item.name || '');
-                    const hasDiscount = item.comparePrice && item.comparePrice > item.basePrice;
-                    const discountPct = hasDiscount ? Math.round((1 - item.basePrice / item.comparePrice!) * 100) : 0;
+                    const effectivePrice = item.price ?? item.basePrice;
+                    const hasDiscount = item.comparePrice && item.comparePrice > effectivePrice;
+                    const discountPct = hasDiscount ? Math.round((1 - effectivePrice / item.comparePrice!) * 100) : 0;
                     return (
                       <motion.div
                         key={item._id}
@@ -264,8 +334,13 @@ export default function WishlistPage() {
                               {item.name}
                             </h3>
                           </Link>
+                          {(item.variantColor || item.variantStorage) && (
+                            <p className='text-[9px] truncate mt-0.5' style={{ color: 'var(--tx3)' }}>
+                              {[item.variantColor, item.variantStorage].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                           <div className='flex items-baseline gap-1.5 mt-1'>
-                            <span className='font-extrabold text-xs' style={{ color: 'var(--tx)' }}>{formatPrice(item.basePrice)}</span>
+                            <span className='font-extrabold text-xs' style={{ color: 'var(--tx)' }}>{formatPrice(effectivePrice)}</span>
                             {hasDiscount && (
                               <span className='text-[9px] line-through' style={{ color: 'var(--tx3)' }}>{formatPrice(item.comparePrice!)}</span>
                             )}

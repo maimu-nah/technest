@@ -9,60 +9,106 @@ export interface WishlistItem {
   brand: string;
   slug: string;
   basePrice: number;
+  price: number;
   comparePrice?: number;
   variantSku: string;
   image: string;
+  variantColor?: string;
+  variantStorage?: string;
 }
 
 interface WishlistStore {
   items: WishlistItem[];
   isLoading: boolean;
+  error: string | null;
 
   isInWishlist: (productId: string) => boolean;
   fetchWishlist: () => Promise<void>;
   toggleWishlist: (product: WishlistItem) => Promise<void>;
   removeFromWishlist: (productId: string) => Promise<void>;
-  clearWishlist: () => void;
+  clearWishlist: () => Promise<boolean>;
+  resetWishlist: () => void;
 }
+
+const getErrorMessage = (err: any, fallback: string) =>
+  err?.response?.data?.message || err?.message || fallback;
+
+const toWishlistItem = (
+  product: any,
+  cached?: WishlistItem
+): WishlistItem => {
+  const variants: any[] = Array.isArray(product?.variants) ? product.variants : [];
+  const variant =
+    variants.find((v) => v?.sku === cached?.variantSku) ?? variants[0];
+
+  return {
+    _id: product?._id || product?.id || '',
+    name: product?.name || cached?.name || '',
+    brand: product?.brand || cached?.brand || '',
+    slug: product?.slug || cached?.slug || '',
+    basePrice: product?.basePrice ?? cached?.basePrice ?? 0,
+    price:
+      variant?.price ??
+      product?.basePrice ??
+      cached?.price ??
+      cached?.basePrice ??
+      0,
+    comparePrice: product?.comparePrice ?? cached?.comparePrice,
+    variantSku: variant?.sku ?? cached?.variantSku ?? '',
+    image: variant?.images?.[0] ?? cached?.image ?? '',
+    variantColor: variant?.color ?? cached?.variantColor,
+    variantStorage: variant?.storage ?? cached?.variantStorage,
+  };
+};
 
 export const useWishlistStore = create<WishlistStore>()(
   persist(
     (set, get) => ({
       items: [],
       isLoading: false,
+      error: null,
 
       isInWishlist: (productId) =>
         get().items.some((i) => i._id === productId),
 
       fetchWishlist: async () => {
         try {
-          set({ isLoading: true });
-          const { data } = await api.get('/users/profile');
-          const wishlistIds: string[] = data.data.wishlist ?? [];
+          set({ isLoading: true, error: null });
 
-          if (wishlistIds.length === 0) {
-            set({ items: [], isLoading: false });
-            return;
-          }
-
-          const current = get().items;
-          const filtered = current.filter((i) =>
-            wishlistIds.some((id) => id === i._id)
+          const { data } = await api.get('/users/wishlist');
+          const products: any[] = data?.data?.products ?? [];
+          const cachedById = new Map(
+            get().items.map((item) => [item._id, item])
           );
-          set({ items: filtered, isLoading: false });
-        } catch {
-          set({ isLoading: false });
+
+          const items = products
+            .map((product) =>
+              toWishlistItem(
+                product,
+                cachedById.get(product?._id || product?.id)
+              )
+            )
+            .filter((item) => item._id);
+
+          set({ items, isLoading: false, error: null });
+        } catch (err: any) {
+          set({
+            isLoading: false,
+            error: getErrorMessage(err, 'Failed to load your wishlist'),
+          });
         }
       },
 
       toggleWishlist: async (product) => {
         const already = get().isInWishlist(product._id);
+        const previous = get().items;
 
-        if (already) {
-          set((s) => ({ items: s.items.filter((i) => i._id !== product._id) }));
-        } else {
-          set((s) => ({ items: [...s.items, product] }));
-        }
+        set({
+          items: already
+            ? previous.filter((i) => i._id !== product._id)
+            : [...previous, product],
+          error: null,
+        });
 
         try {
           if (already) {
@@ -72,28 +118,53 @@ export const useWishlistStore = create<WishlistStore>()(
             await api.post(`/users/wishlist/${product._id}`);
             toast.success('Saved to wishlist!');
           }
-        } catch {
-          if (already) {
-            set((s) => ({ items: [...s.items, product] }));
-          } else {
-            set((s) => ({ items: s.items.filter((i) => i._id !== product._id) }));
-          }
+        } catch (err: any) {
+          set({
+            items: previous,
+            error: getErrorMessage(err, 'Failed to update your wishlist'),
+          });
           toast.error('Failed to update wishlist. Please try again.');
         }
       },
 
       removeFromWishlist: async (productId) => {
-        const prev = get().items;
-        set((s) => ({ items: s.items.filter((i) => i._id !== productId) }));
+        const previous = get().items;
+        set({
+          items: previous.filter((i) => i._id !== productId),
+          error: null,
+        });
+
         try {
           await api.delete(`/users/wishlist/${productId}`);
-        } catch {
-          set({ items: prev });
+        } catch (err: any) {
+          set({
+            items: previous,
+            error: getErrorMessage(err, 'Failed to remove item from wishlist'),
+          });
+          toast.error('Failed to remove item. Please try again.');
         }
       },
 
-      clearWishlist: () => set({ items: [] }),
+      clearWishlist: async () => {
+        try {
+          set({ error: null });
+          await api.delete('/users/wishlist');
+          set({ items: [], error: null });
+          return true;
+        } catch (err: any) {
+          set({
+            error: getErrorMessage(err, 'Failed to clear your wishlist'),
+          });
+          toast.error('Failed to clear wishlist. Please try again.');
+          return false;
+        }
+      },
+
+      resetWishlist: () => set({ items: [], isLoading: false, error: null }),
     }),
-    { name: 'tv-wishlist' }
+    {
+      name: 'tv-wishlist',
+      partialize: (state) => ({ items: state.items }),
+    }
   )
 );

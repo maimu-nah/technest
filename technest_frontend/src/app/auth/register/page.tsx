@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -39,10 +40,12 @@ const STRENGTH_COLORS = [
 
 export default function RegisterPage() {
   const { register: registerUser } = useAuth();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [registered, setRegistered] = useState(false);
   const [submittedEmail, setSubmittedEmail] = useState('');
+  const [verificationSkipped, setVerificationSkipped] = useState(false);
 
   const {
     register,
@@ -59,8 +62,17 @@ export default function RegisterPage() {
   const onSubmit = async (data: RegisterFormData) => {
     setLoading(true);
     try {
-      await registerUser(data.name, data.email, data.password);
+      const res = await registerUser(data.name, data.email, data.password);
+      const skipped = !!(res as any)?.data?.emailVerificationSkipped;
+
+      if (skipped) {
+        toast.success('Account created! Please sign in.');
+        router.push('/auth/login');
+        return;
+      }
+
       setSubmittedEmail(data.email);
+      setVerificationSkipped(false);
       setRegistered(true);
     } catch (err) {
       const apiMessage = (err as { response?: { data?: { message?: string } } })
@@ -98,19 +110,32 @@ export default function RegisterPage() {
             </motion.div>
 
             <h1 className='mb-2 text-[30px] font-extrabold tracking-tight text-neutral-900'>
-              Check your email
+              {verificationSkipped ? 'Account created' : 'Check your email'}
             </h1>
-            <p className='text-sm text-neutral-500'>We sent a verification link to</p>
-            <p className='mb-5 mt-1 text-sm font-semibold text-neutral-900'>{submittedEmail}</p>
-            <p className='mx-auto mb-8 max-w-[300px] text-xs leading-relaxed text-neutral-400'>
-              Click the link to activate your account.
-              Didn&apos;t receive it? Check your spam folder.
-            </p>
+            {verificationSkipped ? (
+              <>
+                <p className='text-sm text-neutral-500'>Your account is ready for</p>
+                <p className='mb-5 mt-1 text-sm font-semibold text-neutral-900'>{submittedEmail}</p>
+                <p className='mx-auto mb-8 max-w-[300px] text-xs leading-relaxed text-neutral-400'>
+                  Email verification was skipped because email isn&apos;t configured in development.
+                  You can sign in now.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className='text-sm text-neutral-500'>We sent a verification link to</p>
+                <p className='mb-5 mt-1 text-sm font-semibold text-neutral-900'>{submittedEmail}</p>
+                <p className='mx-auto mb-8 max-w-[300px] text-xs leading-relaxed text-neutral-400'>
+                  Click the link to activate your account.
+                  Didn&apos;t receive it? Check your spam folder.
+                </p>
+              </>
+            )}
             <Link
               href='/auth/login'
               className='inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#a3dc0b] to-[#65a30d] px-7 text-sm font-bold text-white shadow-[0_8px_24px_rgba(143,190,10,0.35)] transition-all duration-200 hover:shadow-[0_10px_32px_rgba(143,190,10,0.5)]'
             >
-              Back to login
+              {verificationSkipped ? 'Go to sign in' : 'Back to login'}
               <ArrowRight size={15} strokeWidth={2.5} />
             </Link>
           </motion.div>

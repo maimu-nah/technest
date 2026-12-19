@@ -5,7 +5,6 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight,
-  ChevronRight,
   Headset,
   LayoutGrid,
   RotateCcw,
@@ -14,10 +13,10 @@ import {
 } from 'lucide-react';
 
 const TRUST = [
-  { icon: ShieldCheck, line1: '100% Genuine', line2: 'Products', chevron: false },
-  { icon: Truck, line1: 'Fast & Reliable', line2: 'Delivery', chevron: false },
-  { icon: Headset, line1: '24/7 Customer', line2: 'Support', chevron: false },
-  { icon: RotateCcw, line1: 'Easy Returns', line2: '', chevron: true },
+  { icon: ShieldCheck, line1: '100% Genuine', line2: 'Products' },
+  { icon: Truck, line1: 'Fast & Reliable', line2: 'Delivery' },
+  { icon: Headset, line1: '24/7 Customer', line2: 'Support' },
+  { icon: RotateCcw, line1: 'Easy Returns', line2: '' },
 ];
 
 function Star({ size = 24, className = '' }: { size?: number; className?: string }) {
@@ -36,7 +35,10 @@ function Star({ size = 24, className = '' }: { size?: number; className?: string
 }
 
 export default function HeroBanner() {
-  const reduce = useReducedMotion();
+  // useReducedMotion() is null on the server and may resolve differently on the
+  // client (e.g. true when OS "Reduce motion" is enabled), which causes a
+  // hydration mismatch. Default to false so SSR and first client render match.
+  const reduce = useReducedMotion() ?? false;
 
   const rise = (delay: number, distance = 18) => ({
     initial: reduce ? false : { opacity: 0, y: distance },
@@ -204,9 +206,6 @@ export default function HeroBanner() {
                     </p>
                   )}
                 </div>
-                {item.chevron && (
-                  <ChevronRight size={14} strokeWidth={2} className='ml-0.5 text-[#6A7062]' />
-                )}
               </div>
             );
           })}

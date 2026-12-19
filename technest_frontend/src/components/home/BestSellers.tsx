@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { ArrowUpRight, TrendingUp, Star } from 'lucide-react';
 import { ProductCardSkeleton } from '@/components/ui/Skeleton';
 import { useProducts } from '@/hooks/useProducts';
+import { getEffectivePrice } from '@/lib/utils';
 
 export default function BestSellers() {
     const { data, isLoading } = useProducts({ limit: 7, sort: 'bestseller' });
@@ -59,6 +60,8 @@ export default function BestSellers() {
                 ) : (
                     <div className='divide-y divide-[#e7e5d8]'>
                         {products.map((product, i) => {
+                            const price = getEffectivePrice(product);
+                            const comparePrice = product.comparePrice && product.comparePrice > price ? product.comparePrice : null;
                             const rankColors = ['#15181d', '#3f4a22', '#4f5b23', '#557500', '#5c7a12', '#6f8f4e', '#6f9400'];
                             const barWidths = [100, 82, 68, 55, 44, 35, 28];
                             return (
@@ -113,12 +116,15 @@ export default function BestSellers() {
                                             {/* price + stat */}
                                             <div className='text-right shrink-0'>
                                                 <div className='flex items-baseline gap-1.5 justify-end'>
+                                                    {(product.variants?.length ?? 0) > 1 && (
+                                                        <span className='text-[10px] text-[#8a8d7f]'>From</span>
+                                                    )}
                                                     <span className='text-[17px] sm:text-[19px] font-bold text-[#15181d]'>
-                                                        ${product.basePrice}
+                                                        ${price}
                                                     </span>
-                                                    {product.comparePrice && (
+                                                    {comparePrice && (
                                                         <span className='text-[11px] text-[#8a8d7f] line-through'>
-                                                            ${product.comparePrice}
+                                                            ${comparePrice}
                                                         </span>
                                                     )}
                                                 </div>

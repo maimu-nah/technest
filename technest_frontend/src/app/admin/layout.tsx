@@ -5,9 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Package, ShoppingBag, Users,
-  Tag, BarChart2, Menu, X, ChevronRight, LogOut, Bolt
+  Tag, Menu, X, ChevronRight, LogOut, Bolt
 } from 'lucide-react';
-import { useAuthStore } from '@/store/authStore';
 import { useAuth } from '@/hooks/useAuth';
 
 const navItems = [
@@ -16,16 +15,15 @@ const navItems = [
   { label: 'Orders',     href: '/admin/orders',    icon: ShoppingBag },
   { label: 'Customers',  href: '/admin/customers', icon: Users },
   { label: 'Coupons',    href: '/admin/coupons',   icon: Tag },
-  { label: 'Analytics',  href: '/admin/analytics', icon: BarChart2 },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const user = useAuthStore(s => s.user);
-  const { logout } = useAuth();
+  const { user, isLoading, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  if (isLoading) return null;
   if (!user) { router.push('/auth/login'); return null; }
   if (user.role !== 'admin') { router.push('/'); return null; }
 

@@ -8,7 +8,8 @@ import AutoScroll from 'embla-carousel-auto-scroll';
 import { ArrowRight, ChevronLeft, ChevronRight, Heart, Sparkle, Star } from 'lucide-react';
 import { useFeaturedProducts } from '@/hooks/useProducts';
 import { useWishlistStore } from '@/store/wishlistStore';
-import { useAuthStore } from '@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
+import { getEffectivePrice } from '@/lib/utils';
 import type { Product } from '@/types';
 import toast from 'react-hot-toast';
 
@@ -50,9 +51,11 @@ function FeaturedCard({
   wishlisted: boolean;
   onWishlist: (product: Product, event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const variant = product.variants?.[0];
+  const variant = product.variants?.length
+    ? product.variants.reduce((best, v) => (v.price < best.price ? v : best))
+    : undefined;
   const image = variant?.images?.[0] ?? null;
-  const price = variant?.price ?? product.basePrice;
+  const price = getEffectivePrice(product);
   const comparePrice =
     product.comparePrice && product.comparePrice > price ? product.comparePrice : null;
   const hasRating = product.avgRating > 0 && product.reviewCount > 0;
@@ -136,6 +139,9 @@ function FeaturedCard({
         </div>
 
         <div className="mt-auto flex items-baseline gap-1.5 pt-1.5">
+          {(product.variants?.length ?? 0) > 1 && (
+            <span className="text-[10px] font-medium leading-none text-[#7a7d70]">From</span>
+          )}
           <span className="text-[14px] font-bold leading-none text-[#15181d]">
             ${price.toFixed(2)}
           </span>
@@ -250,7 +256,7 @@ function SectionDecor() {
 export default function FeaturedProducts() {
   const { data, isLoading } = useFeaturedProducts();
   const { toggleWishlist, isInWishlist } = useWishlistStore();
-  const user = useAuthStore((s) => s.user);
+  const { user } = useAuth();
 
   const autoScrollTop = useMemo(
     () =>
@@ -319,9 +325,12 @@ export default function FeaturedProducts() {
       brand: product.brand,
       slug: product.slug,
       basePrice: product.basePrice,
+      price: variant?.price ?? product.basePrice,
       comparePrice: product.comparePrice,
       variantSku: variant?.sku ?? '',
       image: variant?.images?.[0] ?? '',
+      variantColor: variant?.color,
+      variantStorage: variant?.storage,
     });
   };
 

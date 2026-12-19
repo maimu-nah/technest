@@ -71,15 +71,36 @@ const productBaseShape = {
   status: z.enum(PRODUCT_STATUSES),
 };
 
-const productCreateSchema = z.object({
-  ...productBaseShape,
-  tags: z.array(z.string().trim().min(1)).default([]),
-  specs: z.array(specSchema).default([]),
-  isFeatured: z.boolean().default(false),
-  status: z.enum(PRODUCT_STATUSES).default('draft'),
-});
+const effectivePrice = (data) => {
+  const prices = (data.variants ?? [])
+    .map((variant) => Number(variant.price))
+    .filter((price) => Number.isFinite(price));
+  return prices.length ? Math.min(...prices) : Number(data.basePrice);
+};
 
-const productUpdateSchema = z.object(productBaseShape).partial();
+const validateComparePrice = (data, ctx) => {
+  if (data.comparePrice == null) return;
+  const price = effectivePrice(data);
+  if (Number.isFinite(price) && data.comparePrice <= price) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['comparePrice'],
+      message: 'Compare price must be greater than the lowest variant price',
+    });
+  }
+};
+
+const productCreateSchema = z
+  .object({
+    ...productBaseShape,
+    tags: z.array(z.string().trim().min(1)).default([]),
+    specs: z.array(specSchema).default([]),
+    isFeatured: z.boolean().default(false),
+    status: z.enum(PRODUCT_STATUSES).default('draft'),
+  })
+  .superRefine(validateComparePrice);
+
+const productUpdateSchema = z.object(productBaseShape).partial().superRefine(validateComparePrice);
 
 const productQuerySchema = z.object({
   search: queryString(100),
@@ -88,6 +109,7 @@ const productQuerySchema = z.object({
   minPrice: z.coerce.number().nonnegative().optional(),
   maxPrice: z.coerce.number().nonnegative().optional(),
   rating: z.coerce.number().min(0).max(5).optional(),
+  deals: z.coerce.boolean().optional(),
   sort: z.enum(['price_asc', 'price_desc', 'newest', 'rating', 'bestseller']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(12),
@@ -109,6 +131,25 @@ const addItemSchema = z.object({
 
 const applyCouponSchema = z.object({
   code: z.string().trim().min(1).max(50),
+});
+
+const syncCartItemSchema = z.object({
+  productId: id,
+  variantSku: z.string().trim().min(1).max(80),
+  quantity: z.coerce.number().int().min(1).max(99),
+});
+
+const syncCartSchema = z.object({
+  items: z.array(syncCartItemSchema).max(100).default([]),
+  couponCode: z.string().trim().max(50).optional().nullable(),
+});
+
+const updateCartItemSchema = z.object({
+  quantity: z.coerce.number().int().min(1).max(99),
+});
+
+const variantSkuParamSchema = z.object({
+  variantSku: z.string().trim().min(1).max(80),
 });
 
 // ---------- orders ----------
@@ -220,6 +261,16 @@ const userQuerySchema = z.object({
 
 const productIdParamSchema = z.object({ productId: id });
 
+const addressSchema = z.object({
+  label: z.string().trim().max(60).optional().nullable(),
+  line1: z.string().trim().max(200).optional().nullable(),
+  city: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  zip: z.string().trim().max(30).optional().nullable(),
+  country: z.string().trim().max(100).optional().nullable(),
+  isDefault: z.boolean().default(false),
+});
+
 // ---------- admin ----------
 const revenueQuerySchema = z.object({
   period: z.enum(['day', 'week', 'month']).default('day'),
@@ -245,6 +296,9 @@ module.exports = {
   reviewParamsSchema,
   addItemSchema,
   applyCouponSchema,
+  syncCartSchema,
+  updateCartItemSchema,
+  variantSkuParamSchema,
   orderQuerySchema,
   orderStatusSchema,
   couponCreateSchema,
@@ -257,6 +311,7 @@ module.exports = {
   chatSchema,
   userQuerySchema,
   productIdParamSchema,
+  addressSchema,
   revenueQuerySchema,
   topProductsQuerySchema,
 };

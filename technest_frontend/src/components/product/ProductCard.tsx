@@ -6,7 +6,8 @@ import { Heart, ShoppingCart, Star } from'lucide-react';
 import { useCartStore } from'@/store/cartStore';
 import { useUIStore } from'@/store/uiStore';
 import { useWishlistStore } from'@/store/wishlistStore';
-import { useAuthStore } from'@/store/authStore';
+import { useAuth } from '@/hooks/useAuth';
+import { formatPrice, getEffectivePrice } from '@/lib/utils';
 import type { Product } from'@/types';
 import toast from'react-hot-toast';
 
@@ -24,14 +25,20 @@ export default function ProductCard({ product }: { product: Product }) {
  const addItem = useCartStore(s => s.addItem);
  const openCart = useUIStore(s => s.openCart);
  const { toggleWishlist, isInWishlist } = useWishlistStore();
- const user = useAuthStore(s => s.user);
+ const { user } = useAuth();
  const wishlisted = isInWishlist(product._id);
+
+ const cheapestVariant = product.variants?.reduce(
+ (best, v) => (v.price < best.price ? v : best),
+ product.variants[0]
+ );
 
  const handleAddToCart = (e?: React.MouseEvent) => {
  e?.preventDefault(); e?.stopPropagation();
- const v = product.variants[0];
- addItem({ productId: product._id, variantSku: v.sku, name: product.name,
- image: v.images[0] ||'', price: v.price, quantity: 1 });
+ if (!cheapestVariant) return;
+ addItem({ productId: product._id, variantSku: cheapestVariant.sku, name: product.name,
+ image: cheapestVariant.images?.[0] ||'', price: cheapestVariant.price, quantity: 1,
+ slug: product.slug });
  openCart();
  toast.success('Added to cart!');
  };
@@ -39,16 +46,19 @@ export default function ProductCard({ product }: { product: Product }) {
  const handleWishlist = (e: React.MouseEvent) => {
  e.preventDefault(); e.stopPropagation();
  if (!user) { toast.error('Please log in to save items'); return; }
- const v = product.variants[0];
+ const v = cheapestVariant;
  toggleWishlist({ _id: product._id, name: product.name, brand: product.brand,
- slug: product.slug, basePrice: product.basePrice, comparePrice: product.comparePrice,
- variantSku: v?.sku ??'', image: v?.images[0] ??'' });
+ slug: product.slug, basePrice: product.basePrice, price: v?.price ?? product.basePrice,
+ comparePrice: product.comparePrice, variantSku: v?.sku ??'', image: v?.images[0] ??'',
+ variantColor: v?.color, variantStorage: v?.storage });
  };
 
- const img = product.variants[0]?.images[0] ?? null;
- const price = product.variants[0]?.price ?? product.basePrice;
- const discount = product.comparePrice
- ? Math.round((1 - product.basePrice / product.comparePrice) * 100) : 0;
+ const img = cheapestVariant?.images?.[0] ?? null;
+ const price = getEffectivePrice(product);
+ const comparePrice = product.comparePrice && product.comparePrice > price ? product.comparePrice : null;
+ const discount = comparePrice
+ ? Math.round((1 - price / comparePrice) * 100) : 0;
+ const fromLabel = (product.variants?.length ?? 0) > 1 ? 'From ' : '';
  const accent = brandAccent(product.brand);
  const specs = product.specs?.slice(0, 3) ?? [];
  const hasRating = product.avgRating> 0;
@@ -151,9 +161,9 @@ export default function ProductCard({ product }: { product: Product }) {
 
  {/* price */}
  <div className='flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-white/10'>
- <span className='text-[16px] font-bold text-white'>${price}</span>
- {product.comparePrice && (
- <span className='text-[10px] text-white/30 line-through'>${product.comparePrice}</span>
+ <span className='text-[16px] font-bold text-white'>{fromLabel}{formatPrice(price)}</span>
+ {comparePrice && (
+ <span className='text-[10px] text-white/30 line-through'>{formatPrice(comparePrice)}</span>
  )}
  </div>
  </div>

@@ -23,3 +23,15 @@ export function formatDate(date: string | Date): string {
 export function calculateDiscount(base: number, compare: number): number {
   return Math.round((1 - base / compare) * 100);
 }
+
+/**
+ * The price customers pay for the cheapest configuration. Cards, catalog
+ * filters and sorting all use this value instead of basePrice/first variant.
+ */
+export function getEffectivePrice(product: {
+  basePrice: number;
+  variants?: { price: number }[];
+}): number {
+  if (!product.variants?.length) return product.basePrice;
+  return Math.min(...product.variants.map((variant) => Number(variant.price)));
+}

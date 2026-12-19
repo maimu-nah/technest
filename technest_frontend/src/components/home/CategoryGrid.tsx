@@ -9,7 +9,7 @@ import CategoryTablet from '../../../public/Category-Tablet.png'
 import CategoryHeadphone from '../../../public/Category-Headphone.png'
 import CategorySmartwatch from '../../../public/Category-Smartwatch.png'
 import CategoryAccessories from '../../../public/Category-Accessories.png'
-import CategorySpeaker from '../../../public/Category-Speakers.png'
+import CategoryTv from '../../../public/Category-TV.png'
 import CategoryGaming from '../../../public/Category-Gaming.png'
 
 type Category = {
@@ -45,9 +45,9 @@ const categories: Category[] = [
     color: "#6f9400",
   },
   {
-    name: "Speakers",
-    slug: "Speakers",
-    image: CategorySpeaker,
+    name: "TVs",
+    slug: "TVs",
+    image: CategoryTv,
     color: "#6f9400",
   },
   {

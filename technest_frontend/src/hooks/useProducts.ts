@@ -15,6 +15,8 @@ interface UseProductsOptions {
   brand?: string;
   minPrice?: number;
   maxPrice?: number;
+  rating?: number;
+  deals?: boolean;
   sort?: string;
   page?: number;
   limit?: number;
@@ -30,6 +32,8 @@ export function useProducts(options: UseProductsOptions = {}) {
       if (options.brand)    params.set('brand', options.brand);
       if (options.minPrice) params.set('minPrice', String(options.minPrice));
       if (options.maxPrice) params.set('maxPrice', String(options.maxPrice));
+      if (options.rating !== undefined) params.set('rating', String(options.rating));
+      if (options.deals)    params.set('deals', 'true');
       if (options.sort)     params.set('sort', options.sort);
       if (options.page)     params.set('page', String(options.page));
       if (options.limit)    params.set('limit', String(options.limit));
