@@ -267,6 +267,15 @@ export default function AdminDashboard() {
     enabled: !!user,
   });
 
+  const { data: categoryStats } = useQuery({
+    queryKey: ['admin', 'category-counts'],
+    queryFn: async () => {
+      const { data } = await api.get('/admin/dashboard/categories');
+      return data.data;
+    },
+    enabled: !!user,
+  });
+
   // The API only returns days that had orders — fill the gaps with zeroes.
   const revenueSeries = useMemo(() => {
     if (!revenue?.startDate || !revenue?.endDate) return [];
@@ -306,20 +315,18 @@ export default function AdminDashboard() {
 
   const isNum = (v: any): v is number => typeof v === 'number';
 
-  /* Derive categories from products */
+  /* Category counts from the full catalog, not just the latest six products */
   const categories = useMemo(() => {
-    const products: any[] = recentProducts?.products || [];
-    const map = new Map<string, number>();
-    products.forEach((p: any) => {
-      if (p.category) map.set(p.category, (map.get(p.category) || 0) + 1);
-    });
-    const total = products.length || 1;
+    const counts: Array<{ label: string; count: number }> = categoryStats?.categories ?? [];
+    const total = categoryStats?.total || 1;
     const catColors = ['#6f9400','#8fbe0a','#8fbe0a','#d18c0a','#5f8c3a','#14b8a6'];
-    return Array.from(map.entries()).map(([label, count], i) => ({
-      label, count, total,
+    return counts.map((category, i) => ({
+      label: category.label,
+      count: category.count,
+      total,
       color: catColors[i % catColors.length],
     }));
-  }, [recentProducts]);
+  }, [categoryStats]);
 
   /* Specs */
   const specs = [
@@ -590,7 +597,7 @@ export default function AdminDashboard() {
                       onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface)'; }}
                       onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; }}
                     >
-                      <ProductAvatar name={p.name} image={p.images?.[0]} />
+                      <ProductAvatar name={p.name} image={p.variants?.flatMap((v: any) => v.images ?? [])[0]} />
                       <div className='flex-1 min-w-0'>
                         <p className='font-medium text-sm truncate' style={{ color: 'var(--tx)' }}>{p.name}</p>
                         <p className='text-xs flex items-center gap-1.5' style={{ color: 'var(--tx3)' }}>

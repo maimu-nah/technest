@@ -50,6 +50,24 @@ exports.getDashboardKPI = asyncHandler(async (req, res) => {
   });
 });
 
+exports.getCategoryCounts = asyncHandler(async (req, res) => {
+  const grouped = await prisma.product.groupBy({
+    by: ['category'],
+    _count: { _all: true },
+  });
+
+  const categories = grouped
+    .map((row) => ({
+      label: row.category || 'Uncategorized',
+      count: row._count._all,
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  const total = categories.reduce((sum, category) => sum + category.count, 0);
+
+  success(res, 200, { categories, total });
+});
+
 exports.getRevenueTrends = asyncHandler(async (req, res) => {
   const { period, startDate, endDate } = req.validated.query;
 

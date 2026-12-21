@@ -16,6 +16,7 @@ router.get(
   adminController.getRevenueTrends
 );
 router.get('/dashboard/orders', adminController.getOrderStats);
+router.get('/dashboard/categories', adminController.getCategoryCounts);
 router.get(
   '/dashboard/top-products',
   validate({ query: topProductsQuerySchema }),
