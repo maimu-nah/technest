@@ -1,9 +1,9 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { Trash2, Search, Tag, Edit } from 'lucide-react';
+import { Trash2, Search, Tag, Edit, Plus } from 'lucide-react';
 import PageTransition from '@/components/layout/PageTransition';
 import { useRequireAdmin } from '@/hooks/useAuth';
 import api from '@/lib/axios';
@@ -12,21 +12,32 @@ import toast from 'react-hot-toast';
 
 export default function AdminCouponsPage() {
   const { user } = useRequireAdmin();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['admin', 'coupons', search],
+    queryKey: ['admin', 'coupons'],
     queryFn: async () => {
-      const { data } = await api.get(`/coupons?limit=50${search ? `&search=${search}` : ''}`);
+      const { data } = await api.get('/coupons');
       return data.data;
     },
     enabled: !!user,
   });
 
+  // The backend ignores a search param, so filter the fetched list here.
+  const coupons = useMemo(() => {
+    const all: any[] = data?.coupons ?? [];
+    const q = search.trim().toLowerCase();
+    return q
+      ? all.filter((coupon: any) => String(coupon.code ?? '').toLowerCase().includes(q))
+      : all;
+  }, [data, search]);
+
   const handleDelete = async (id: string, code: string) => {
     if (!confirm(`Delete coupon "${code}"?`)) return;
     try {
       await api.delete(`/coupons/${id}`);
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'coupons'] });
       toast.success('Coupon deleted');
     } catch {
       toast.error('Failed to delete coupon');
@@ -35,8 +46,6 @@ export default function AdminCouponsPage() {
 
   if (!user || user.role !== 'admin') return null;
 
-  const coupons = data?.coupons ?? [];
-
   return (
     <PageTransition>
       <div className='p-6 lg:p-8 max-w-7xl mx-auto'>
@@ -44,8 +53,14 @@ export default function AdminCouponsPage() {
         <div className='flex items-center justify-between mb-6'>
           <div>
             <h1 className='text-xl font-bold' style={{ color: 'var(--tx)' }}>Coupons</h1>
-            <p className='text-sm mt-0.5' style={{ color: 'var(--tx3)' }}>{coupons.length} coupons</p>
+            <p className='text-sm mt-0.5' style={{ color: 'var(--tx3)' }}>{data?.coupons?.length ?? 0} coupons</p>
           </div>
+          <Link href='/admin/coupons/new'
+            className='flex items-center gap-2 font-semibold px-4 py-2 rounded-xl text-white transition-all text-sm'
+            style={{ background: 'linear-gradient(135deg, #6f9400, #8fbe0a)' }}>
+            <Plus size={15} strokeWidth={1.5} />
+            Add Coupon
+          </Link>
         </div>
 
         {/* Search */}
@@ -86,14 +101,19 @@ export default function AdminCouponsPage() {
               <Tag size={36} className='mx-auto mb-3' style={{ color: 'var(--tx3)' }} strokeWidth={1.5} />
               <p className='text-sm' style={{ color: 'var(--tx3)' }}>No coupons yet</p>
             </div>
+          ) : coupons.length === 0 ? (
+            <div className='p-12 text-center'>
+              <Search size={36} className='mx-auto mb-3' style={{ color: 'var(--tx3)' }} strokeWidth={1.5} />
+              <p className='text-sm' style={{ color: 'var(--tx3)' }}>No coupons match &ldquo;{search}&rdquo;</p>
+            </div>
           ) : (
             <div className='divide-y' style={{ borderColor: 'var(--card-bdr)' }}>
               {coupons.map((coupon: any, i: number) => {
-                const expires = new Date(coupon.expiresAt);
-                const expired = expires < new Date();
+                const expires = coupon.expiresAt ? new Date(coupon.expiresAt) : null;
+                const expired = expires ? expires.getTime() < Date.now() : false;
                 const active = coupon.isActive && !expired;
                 return (
-                  <motion.div key={coupon._id}
+                  <motion.div key={coupon.id}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.02 }}
                     className='grid grid-cols-12 gap-3 px-5 py-3.5 items-center transition-colors'
                     onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface)'; }}
@@ -105,16 +125,18 @@ export default function AdminCouponsPage() {
                       </span>
                     </div>
                     <div className='col-span-2 text-sm font-medium' style={{ color: 'var(--tx)' }}>
-                      {coupon.discountType === 'percentage' ? `${coupon.discountValue}%` : formatPrice(coupon.discountValue)}
+                      {coupon.type === 'percent' ? `${coupon.value}%` : formatPrice(coupon.value)}
                     </div>
                     <div className='col-span-2 text-sm' style={{ color: 'var(--tx2)' }}>
-                      {coupon.minOrderValue ? formatPrice(coupon.minOrderValue) : '—'}
+                      {coupon.minOrder ? formatPrice(coupon.minOrder) : '—'}
                     </div>
                     <div className='col-span-2 text-sm' style={{ color: 'var(--tx2)' }}>
-                      {coupon.usedCount}/{coupon.maxUses ?? '∞'}
+                      {coupon.usesCount}/{coupon.maxUses ?? '∞'}
                     </div>
                     <div className='col-span-2 text-sm' style={{ color: expired ? '#b42318' : 'var(--tx2)' }}>
-                      {expires.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
+                      {expires
+                        ? expires.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
+                        : 'No expiry'}
                     </div>
                     <div className='col-span-1'>
                       <span className='text-[10px] font-semibold px-2 py-0.5 rounded'
@@ -126,10 +148,10 @@ export default function AdminCouponsPage() {
                       </span>
                     </div>
                     <div className='col-span-1 flex items-center gap-2'>
-                      <Link href={`/admin/coupons/${coupon._id}/edit`} style={{ color: '#6f9400' }}>
+                      <Link href={`/admin/coupons/${coupon.id}/edit`} style={{ color: '#6f9400' }}>
                         <Edit size={14} strokeWidth={1.5} />
                       </Link>
-                      <button onClick={() => handleDelete(coupon._id, coupon.code)} style={{ color: '#e06a5c' }}>
+                      <button onClick={() => handleDelete(coupon.id, coupon.code)} style={{ color: '#e06a5c' }}>
                         <Trash2 size={14} strokeWidth={1.5} />
                       </button>
                     </div>
