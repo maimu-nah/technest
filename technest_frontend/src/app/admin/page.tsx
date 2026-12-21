@@ -73,11 +73,12 @@ function LedDot({ color = '#5f8c3a', pulse = true }: { color?: string; pulse?: b
    ════════════════════════════════════════════════════════════ */
 function OscilloscopeChart({ data, color = '#5f8c3a', height = 120 }: { data: number[]; color?: string; height?: number }) {
   const w = 240;
-  const max = Math.max(...data, 1);
+  const values = data.length >= 2 ? data : [0, 0];
+  const max = Math.max(...values, 1);
   const min = 0;
   const range = max - min || 1;
-  const pts = data.map((v, i) => {
-    const x = (i / (data.length - 1)) * w;
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * w;
     const y = height - ((v - min) / range) * height * 0.85 - height * 0.08;
     return `${x},${y}`;
   }).join(' ');
@@ -257,6 +258,50 @@ export default function AdminDashboard() {
     enabled: !!user,
   });
 
+  const { data: revenue, isLoading: loadingRevenue } = useQuery({
+    queryKey: ['admin', 'revenue', 'day'],
+    queryFn: async () => {
+      const { data } = await api.get('/admin/dashboard/revenue?period=day');
+      return data.data;
+    },
+    enabled: !!user,
+  });
+
+  // The API only returns days that had orders — fill the gaps with zeroes.
+  const revenueSeries = useMemo(() => {
+    if (!revenue?.startDate || !revenue?.endDate) return [];
+
+    const byDate = new Map<string, number>();
+    (revenue.trends ?? []).forEach((trend: { date: string; revenue: number | string }) => {
+      byDate.set(String(trend.date).slice(0, 10), Number(trend.revenue) || 0);
+    });
+
+    const start = new Date(revenue.startDate);
+    const end = new Date(revenue.endDate);
+    const cursor = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+    const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+
+    const points: { key: string; revenue: number }[] = [];
+    while (cursor <= last && points.length < 31) {
+      const key = cursor.toISOString().slice(0, 10);
+      points.push({ key, revenue: byDate.get(key) ?? 0 });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return points;
+  }, [revenue]);
+
+  const revenueLabels = useMemo(() => {
+    if (revenueSeries.length === 0) return [];
+    const lastIndex = revenueSeries.length - 1;
+    const indices = [0, Math.floor(lastIndex / 3), Math.floor((lastIndex * 2) / 3), lastIndex];
+    return Array.from(new Set(indices.map((i) => {
+      const key = revenueSeries[i].key;
+      return new Date(`${key}T00:00:00Z`)
+        .toLocaleDateString('en-US', { month: 'short', day: '2-digit', timeZone: 'UTC' })
+        .toUpperCase();
+    })));
+  }, [revenueSeries]);
+
   if (!user || user.role !== 'admin') return null;
 
   const isNum = (v: any): v is number => typeof v === 'number';
@@ -425,22 +470,33 @@ export default function AdminDashboard() {
                 </div>
                 <div className='flex items-center gap-2'>
                   <span className='text-[10px] font-mono' style={{ color: 'var(--tx3)' }}>LIVE</span>
-                  <LedDot color='#5f8c3a' />
+                  <LedDot color='#5f8c3a' pulse={!loadingRevenue && revenueSeries.length > 0} />
                 </div>
               </div>
-              <OscilloscopeChart
-                data={[1200, 1800, 1400, 2200, 1900, 2600, 3100, 2500, 3600, 4000, 3200, 4500, 5100, 4200, 5800, 6200, 5400, 7000, 6800, 7500]}
-                color='#5f8c3a'
-                height={140}
-              />
-              <div className='flex items-center justify-between mt-3 text-[10px] font-mono overflow-hidden' style={{ color: 'var(--tx3)' }}>
-                <span className='hidden sm:inline'>JAN 12</span>
-                <span>FEB 01</span>
-                <span>FEB 15</span>
-                <span>MAR 01</span>
-                <span>MAR 15</span>
-                <span className='hidden sm:inline'>APR 01</span>
-              </div>
+              {loadingRevenue ? (
+                <div className='h-[140px] flex items-center justify-center'>
+                  <div className='animate-spin rounded-full h-6 w-6 border-b-2' style={{ borderColor: '#6f9400' }} />
+                </div>
+              ) : revenueSeries.length === 0 ? (
+                <div className='h-[140px] flex items-center justify-center text-xs' style={{ color: 'var(--tx3)' }}>
+                  No revenue data yet
+                </div>
+              ) : (
+                <OscilloscopeChart
+                  data={revenueSeries.map((point) => point.revenue)}
+                  color='#5f8c3a'
+                  height={140}
+                />
+              )}
+              {revenueLabels.length > 0 && (
+                <div className='flex items-center justify-between mt-3 text-[10px] font-mono overflow-hidden' style={{ color: 'var(--tx3)' }}>
+                  {revenueLabels.map((label, i) => (
+                    <span key={label} className={i === 0 || i === revenueLabels.length - 1 ? 'hidden sm:inline' : ''}>
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </motion.div>
 
             {/* Right panel: Today's Stats + Category breakdown */}
