@@ -1,10 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
-import { useAuth } from '@/hooks/useAuth';
+import { useRequireAdmin } from '@/hooks/useAuth';
 import PageTransition from '@/components/layout/PageTransition';
 import api from '@/lib/axios';
 import { formatPrice } from '@/lib/utils';
@@ -12,6 +11,16 @@ import Link from 'next/link';
 import toast from 'react-hot-toast';
 
 const productColors = ['#6f9400','#8fbe0a','#8fbe0a','#6f9400','#d18c0a','#5f8c3a','#14b8a6','#5c7a0a'];
+
+interface ProductRow {
+  _id: string;
+  name: string;
+  brand: string;
+  category: string;
+  basePrice: number;
+  status: string;
+  variants?: { stock: number }[];
+}
 
 function ProductThumb({ name }: { name: string }) {
   const initial = name[0].toUpperCase();
@@ -26,12 +35,9 @@ function ProductThumb({ name }: { name: string }) {
 }
 
 export default function AdminProductsPage() {
-  const router = useRouter();
-  const { user } = useAuth();
+  const { user } = useRequireAdmin();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-
-  if (!user || user.role !== 'admin') { router.push('/auth/login'); return null; }
 
   const { data, isLoading } = useQuery({
     queryKey: ['admin', 'products', search],
@@ -39,6 +45,7 @@ export default function AdminProductsPage() {
       const { data } = await api.get(`/products?limit=50${search ? `&search=${search}` : ''}`);
       return data.data;
     },
+    enabled: !!user,
   });
 
   const deleteMutation = useMutation({
@@ -53,6 +60,8 @@ export default function AdminProductsPage() {
   const handleDelete = (id: string, name: string) => {
     if (confirm(`Delete "${name}"?`)) deleteMutation.mutate(id);
   };
+
+  if (!user || user.role !== 'admin') return null;
 
   return (
     <PageTransition>
@@ -105,8 +114,8 @@ export default function AdminProductsPage() {
             <div className='p-10 text-center text-sm' style={{ color: 'var(--tx3)' }}>Loading...</div>
           ) : (
             <div className='divide-y' style={{ borderColor: 'var(--card-bdr)' }}>
-              {data?.products?.map((product: any, i: number) => {
-                const totalStock = product.variants?.reduce((s: number, v: any) => s + v.stock, 0) || 0;
+              {data?.products?.map((product: ProductRow, i: number) => {
+                const totalStock = product.variants?.reduce((sum: number, variant) => sum + variant.stock, 0) || 0;
                 return (
                   <motion.div
                     key={product._id}
