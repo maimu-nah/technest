@@ -16,6 +16,13 @@ router.post(
   c.validateCoupon
 );
 router.get('/', protect, adminOnly, c.getAllCoupons);
+router.get(
+  '/:id',
+  protect,
+  adminOnly,
+  validate({ params: idParamSchema }),
+  c.getCouponById
+);
 router.post(
   '/',
   protect,

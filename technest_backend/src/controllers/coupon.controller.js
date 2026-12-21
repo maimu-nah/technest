@@ -13,6 +13,15 @@ exports.getAllCoupons = asyncHandler(async (req, res) => {
   success(res, 200, { coupons, total: coupons.length });
 });
 
+exports.getCouponById = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params;
+
+  const coupon = await prisma.coupon.findUnique({ where: { id } });
+  if (!coupon) throw new ApiError(404, 'Coupon not found');
+
+  success(res, 200, { coupon });
+});
+
 exports.createCoupon = asyncHandler(async (req, res) => {
   const { code, type, value, minOrder, maxUses, expiresAt, isActive } =
     req.validated.body;

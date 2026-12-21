@@ -10,6 +10,18 @@ import api from '@/lib/axios';
 import { formatPrice } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
+interface Coupon {
+  id: string;
+  code: string;
+  type: 'percent' | 'fixed';
+  value: number;
+  minOrder: number;
+  usesCount: number;
+  maxUses: number | null;
+  expiresAt: string | null;
+  isActive: boolean;
+}
+
 export default function AdminCouponsPage() {
   const { user } = useRequireAdmin();
   const queryClient = useQueryClient();
@@ -26,10 +38,10 @@ export default function AdminCouponsPage() {
 
   // The backend ignores a search param, so filter the fetched list here.
   const coupons = useMemo(() => {
-    const all: any[] = data?.coupons ?? [];
+    const all: Coupon[] = data?.coupons ?? [];
     const q = search.trim().toLowerCase();
     return q
-      ? all.filter((coupon: any) => String(coupon.code ?? '').toLowerCase().includes(q))
+      ? all.filter((coupon: Coupon) => coupon.code.toLowerCase().includes(q))
       : all;
   }, [data, search]);
 
@@ -108,9 +120,9 @@ export default function AdminCouponsPage() {
             </div>
           ) : (
             <div className='divide-y' style={{ borderColor: 'var(--card-bdr)' }}>
-              {coupons.map((coupon: any, i: number) => {
+              {coupons.map((coupon: Coupon, i: number) => {
                 const expires = coupon.expiresAt ? new Date(coupon.expiresAt) : null;
-                const expired = expires ? expires.getTime() < Date.now() : false;
+                const expired = expires ? expires < new Date() : false;
                 const active = coupon.isActive && !expired;
                 return (
                   <motion.div key={coupon.id}
