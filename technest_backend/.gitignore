@@ -1,6 +1,5 @@
 node_modules/
 *.log
-config.bat
 .env
 .env.local
 .tmp/
